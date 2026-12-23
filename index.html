@@ -23,6 +23,15 @@
     .ac-item { padding: 0.55rem 0.75rem; cursor: pointer; border-bottom: 1px solid #f1f5f9; }
     .ac-item:last-child { border-bottom: none; }
     .ac-item:hover, .ac-item.active { background: #eff6ff; }
+    button:active:not(:disabled) { transform: scale(0.985); }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn-spinner {
+      display: inline-block; width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,0.35); border-top-color: #ffffff;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+      vertical-align: -2px; margin-right: 6px;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -32,13 +41,13 @@
     <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
       <div>
         <h1 class="text-xl font-bold tracking-tight">Електронний журнал обліку спецодягу</h1>
-        <p class="text-xs text-slate-300">Адаптація персоналу • Комірник (видача / здача) • Зношуваність • Довідники</p>
+        <p class="text-xs text-slate-300">Адаптація персоналу • Комірник (видача / здача / накладні) • Зношуваність • Довідники</p>
       </div>
       <div class="flex items-center gap-3">
         <span id="connStatus" class="text-xs px-3 py-1 rounded-full bg-slate-800 text-amber-300 border border-slate-600">
           Очікування підключення
         </span>
-        <button onclick="syncAll()" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#2b5b84] hover:bg-blue-700 transition">
+        <button id="btnSyncAll" onclick="syncAll(this)" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#2b5b84] hover:bg-blue-700 transition">
           Оновити дані
         </button>
       </div>
@@ -106,16 +115,13 @@
               <label class="block text-xs font-semibold text-slate-700 mb-1">Аутсорсинг (якщо не штат)</label>
               <select id="adpOutsourcing" onchange="updateTgPreview()"
                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1b365d]">
-                <option value="">Штат (без аутсорсингу)</option>
               </select>
             </div>
 
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Колір одягу *</label>
-              <select id="adpColor" onchange="updateTgPreview()"
+              <select id="adpColor" required onchange="updateTgPreview()"
                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1b365d]">
-                <option value="білий">білий</option>
-                <option value="сірий">сірий</option>
               </select>
             </div>
 
@@ -146,18 +152,19 @@
 
         <!-- Staff Quick Search & Recent -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col">
-          <h3 class="text-base font-bold text-[#1b365d] mb-2">Персонал у базі (<span id="staffTotalBadge">0</span>)</h3>
-          <input type="text" id="staffSearchInp" oninput="renderRecentStaff()" placeholder="Пошук за ПІП або посадою..."
-                 class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs mb-3" />
-          <div id="recentStaffList" class="space-y-2 max-h-[410px] overflow-y-auto text-sm flex-1">
-            <p class="text-slate-400 text-xs">Завантажте дані через Apps Script у вкладці «Налаштування».</p>
+          <h3 class="text-base font-bold text-[#1b365d] mb-2">Персонал у базі</h3>
+          <input type="text" id="staffSearchInp" oninput="renderRecentStaff()"
+                 placeholder="Пошук за ПІП або посадою..."
+                 class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs mb-3 focus:outline-none focus:ring-2 focus:ring-[#1b365d]" />
+          <div id="recentStaffList" class="space-y-2 overflow-y-auto max-h-[430px] pr-1 text-xs">
+            <p class="text-slate-400">Немає завантажених даних</p>
           </div>
         </div>
       </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- TAB 2: REPLACEMENT -->
+    <!-- TAB 1B: REPLACEMENT PERMISSION -->
     <!-- =================================================================== -->
     <section id="sec-replacement" class="hidden space-y-6">
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 max-w-3xl">
@@ -189,7 +196,7 @@
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Колір одягу *</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Колір одягу</label>
             <select id="repColor" onchange="updateReplacementPreview()"
                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1b365d]">
               <option value="білий">білий</option>
@@ -207,8 +214,9 @@
           </div>
 
           <div class="md:col-span-2">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Причина заміни (для журналу)</label>
-            <input type="text" id="repReason" oninput="updateReplacementPreview()" placeholder="Наприклад: Аудит, зношування, пошкодження"
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Причина заміни (для журналу та Telegram)</label>
+            <input type="text" id="repReason" oninput="updateReplacementPreview()"
+                   placeholder="Наприклад: Аудит, зношування, пошкодження"
                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1b365d]" />
           </div>
 
@@ -227,7 +235,7 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- TAB 2: WAREHOUSE (ISSUE & RETURN) -->
+    <!-- TAB 3: WAREHOUSE (ISSUE, RETURN LIST & INVOICE REPRINT) -->
     <!-- =================================================================== -->
     <section id="sec-warehouse" class="hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -235,7 +243,7 @@
         <!-- Left: Issue Form -->
         <div class="lg:col-span-6 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
           <h2 class="text-lg font-bold text-[#1b365d] mb-1">Видача спецодягу</h2>
-          <p class="text-xs text-slate-500 mb-4">Оберіть комірника, працівника та номенклатури одягу для видачі.</p>
+          <p class="text-xs text-slate-500 mb-4">Додайте позиції в список видачі та підтвердіть — сформується єдина накладна на 2 примірники.</p>
 
           <div class="space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -297,7 +305,7 @@
               </button>
             </div>
 
-            <!-- Basket Table -->
+            <!-- Issue Basket Table -->
             <div class="border border-slate-200 rounded-lg overflow-hidden">
               <table class="w-full text-xs text-left">
                 <thead class="bg-slate-100 text-slate-700 font-semibold">
@@ -316,20 +324,20 @@
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Примітка</label>
-              <input type="text" id="whNotes" placeholder="Необов'язково" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Примітка до накладної видачі</label>
+              <input type="text" id="whNotes" placeholder="Наприклад: розмір одягу/взуття (необов'язково)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
 
-            <button type="button" onclick="submitIssueClothing()" class="w-full py-2.5 rounded-lg bg-[#1b365d] hover:bg-blue-900 text-white text-sm font-semibold shadow-sm transition">
-              Зафіксувати видачу спецодягу
+            <button type="button" id="btnSubmitIssue" onclick="submitIssueClothing(this)" class="w-full py-2.5 rounded-lg bg-[#1b365d] hover:bg-blue-900 text-white text-sm font-semibold shadow-sm transition">
+              Зафіксувати видачу та друк накладної
             </button>
           </div>
         </div>
 
-        <!-- Right: Employee Card & Return -->
-        <div class="lg:col-span-6 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <!-- Right: Employee Card & Batch Return List -->
+        <div class="lg:col-span-6 bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col">
           <h2 class="text-lg font-bold text-[#1b365d] mb-1">Картка працівника та здача одягу</h2>
-          <p class="text-xs text-slate-500 mb-4">Відображає весь виданий одяг працівника, залишок на руках та кнопку проставлення дати повернення.</p>
+          <p class="text-xs text-slate-500 mb-4">Додайте речі в список здачі нижче та підтвердіть однією кнопкою для формування спільної накладної.</p>
 
           <div class="space-y-3 mb-4">
             <div class="relative">
@@ -355,9 +363,10 @@
             </div>
           </div>
 
-          <div id="employeeCardSummary" class="hidden mb-4 p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs text-slate-700"></div>
+          <div id="employeeCardSummary" class="hidden mb-3 p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs text-slate-700"></div>
 
-          <div class="border border-slate-200 rounded-lg overflow-x-auto">
+          <!-- Employee Items On Hand -->
+          <div class="border border-slate-200 rounded-lg overflow-x-auto mb-4">
             <table class="w-full text-xs text-left">
               <thead class="bg-[#1b365d] text-white">
                 <tr>
@@ -370,60 +379,123 @@
                 </tr>
               </thead>
               <tbody id="employeeCardBody" class="divide-y divide-slate-200">
-                <tr><td colspan="6" class="px-3 py-6 text-center text-slate-400">Оберіть працівника зі списку вище</td></tr>
+                <tr><td colspan="6" class="px-3 py-5 text-center text-slate-400">Оберіть працівника зі списку вище</td></tr>
               </tbody>
             </table>
+          </div>
+
+          <!-- Return Basket (Список здачі) -->
+          <div class="bg-emerald-50/70 border border-emerald-200 rounded-lg p-3.5 space-y-3 mt-auto">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-900">Список здачі (накладна повернення):</span>
+              <span id="returnBasketCount" class="text-[11px] font-semibold text-emerald-700">0 поз.</span>
+            </div>
+
+            <div class="bg-white border border-emerald-200 rounded-lg overflow-hidden">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-emerald-100/80 text-emerald-950 font-semibold">
+                  <tr>
+                    <th class="px-2.5 py-1.5">Назва / Тип</th>
+                    <th class="px-2.5 py-1.5">Колір / Сезон</th>
+                    <th class="px-2.5 py-1.5 text-center">К-сть здачі</th>
+                    <th class="px-2.5 py-1.5 text-right">Дія</th>
+                  </tr>
+                </thead>
+                <tbody id="returnBasketBody" class="divide-y divide-slate-200">
+                  <tr><td colspan="4" class="px-3 py-3 text-center text-slate-400">Натисніть «+ До здачі» навпроти позицій вище</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div>
+              <input type="text" id="whReturnNotes" placeholder="Примітка до здачі (необов'язково)" class="w-full rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs" />
+            </div>
+
+            <button type="button" id="btnSubmitReturn" onclick="submitReturnBatch(this)" class="w-full py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-sm transition">
+              Зафіксувати здачу та друк накладної
+            </button>
           </div>
         </div>
 
       </div>
+
+      <!-- Bottom Block on Tab 3: Search & Reprint Invoices -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-[#1b365d]">Пошук накладних видачі / здачі та повторний друк</h3>
+            <p class="text-xs text-slate-500">Введіть ПІП працівника або номер накладної (наприклад: ВИД-2026-0001 або ЗДЧ-2026-0001), щоб роздрукувати дублікат у 2 примірниках.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="invSearchInput" oninput="renderInvoiceSearchList()"
+                   placeholder="Пошук за ПІП або № накладної..."
+                   class="w-64 rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#1b365d]" />
+            <select id="invTypeFilter" onchange="renderInvoiceSearchList()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white">
+              <option value="ALL">Усі накладні (Видача + Здача)</option>
+              <option value="ISSUE">Тільки Видача</option>
+              <option value="RETURN">Тільки Здача</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="border border-slate-200 rounded-lg overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-700 font-semibold">
+              <tr>
+                <th class="px-3 py-2.5">№ Накладної</th>
+                <th class="px-3 py-2.5">Тип операції</th>
+                <th class="px-3 py-2.5">Дата</th>
+                <th class="px-3 py-2.5">Працівник (ПІП)</th>
+                <th class="px-3 py-2.5">Перелік спецодягу</th>
+                <th class="px-3 py-2.5">Комірник</th>
+                <th class="px-3 py-2.5 text-right">Друк</th>
+              </tr>
+            </thead>
+            <tbody id="invoiceSearchBody" class="divide-y divide-slate-200">
+              <tr><td colspan="7" class="px-3 py-5 text-center text-slate-400">Введіть ПІП працівника для пошуку або оновіть дані</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- TAB 3: REPORTS & WEAR TRACKING -->
+    <!-- TAB 4: REPORTS & WEAR TRACKING -->
     <!-- =================================================================== -->
     <section id="sec-reports" class="hidden space-y-6">
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
           <div class="text-xs text-slate-500">Всього працівників</div>
           <div id="kpiStaff" class="text-2xl font-bold text-[#1b365d] mt-1">0</div>
         </div>
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
           <div class="text-xs text-slate-500">Одиниць на руках</div>
-          <div id="kpiOnHand" class="text-2xl font-bold text-blue-700 mt-1">0</div>
+          <div id="kpiActiveItems" class="text-2xl font-bold text-blue-700 mt-1">0</div>
         </div>
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
           <div class="text-xs text-slate-500">Наближається знос (&gt;80%)</div>
-          <div id="kpiWarn" class="text-2xl font-bold text-amber-600 mt-1">0</div>
+          <div id="kpiSoonWear" class="text-2xl font-bold text-amber-600 mt-1">0</div>
         </div>
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
           <div class="text-xs text-slate-500">Прострочено термін</div>
           <div id="kpiOverdue" class="text-2xl font-bold text-red-600 mt-1">0</div>
         </div>
       </div>
 
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-4">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
           <div>
-            <h2 class="text-lg font-bold text-[#1b365d]">Звіт зношуваності спецодягу</h2>
-            <p class="text-xs text-slate-500">Контроль термінів носіння по номенклатурам, типу одягу та посаді працівника.</p>
+            <h2 class="text-lg font-bold text-[#1b365d]">Звіт зношуваності та залишків спецодягу</h2>
+            <p class="text-xs text-slate-500">Автоматичний розрахунок фактичного строку носіння (міс.) від дати видачі.</p>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 w-full lg:w-auto">
-            <select id="repFilterName" onchange="renderReports()" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
-              <option value="">Усі номенклатури</option>
-            </select>
-            <select id="repFilterType" onchange="renderReports()" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
-              <option value="">Усі типи одягу</option>
-            </select>
-            <select id="repFilterPos" onchange="renderReports()" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
-              <option value="">Усі посади</option>
-            </select>
-            <select id="repFilterStatus" onchange="renderReports()" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
-              <option value="">Усі статуси</option>
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="repFilterName" oninput="renderReports()" placeholder="Фільтр по ПІП..." class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" />
+            <select id="repFilterStatus" onchange="renderReports()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white">
+              <option value="ALL">Усі статуси</option>
               <option value="На руках">На руках</option>
               <option value="На руках(довше норми)">На руках(довше норми)</option>
-              <option value="Здано(раніше норми)">Здано(раніше норми)</option>
               <option value="Здано">Здано</option>
+              <option value="Здано(раніше норми)">Здано(раніше норми)</option>
             </select>
             <button onclick="exportReportsCsv()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">
               Експорт CSV
@@ -433,25 +505,21 @@
 
         <div class="overflow-x-auto border border-slate-200 rounded-lg">
           <table class="w-full text-xs text-left">
-            <thead class="bg-[#1b365d] text-white">
+            <thead class="bg-slate-100 text-slate-700 font-semibold">
               <tr>
-                <th class="px-3 py-2.5">Працівник (ПІП)</th>
+                <th class="px-3 py-2.5">ПІП</th>
                 <th class="px-3 py-2.5">Посада</th>
-                <th class="px-3 py-2.5">Номенклатура</th>
-                <th class="px-3 py-2.5">Тип</th>
-                <th class="px-3 py-2.5">Колір</th>
-                <th class="px-3 py-2.5">Сезон</th>
+                <th class="px-3 py-2.5">Одяг</th>
+                <th class="px-3 py-2.5">Колір / Сезон</th>
+                <th class="px-3 py-2.5 text-center">Видано</th>
                 <th class="px-3 py-2.5 text-center">На руках</th>
-                <th class="px-3 py-2.5 text-center">Дата видачі</th>
-                <th class="px-3 py-2.5 text-center">Дата повернення</th>
-                <th class="px-3 py-2.5">Комірник</th>
-                <th class="px-3 py-2.5 text-center">Норма, місяців</th>
-                <th class="px-3 py-2.5 text-center">Факт, місяців</th>
-                <th class="px-3 py-2.5 text-center">Статус</th>
+                <th class="px-3 py-2.5">Дата видачі</th>
+                <th class="px-3 py-2.5 text-center">Норма / Факт (міс.)</th>
+                <th class="px-3 py-2.5">Статус</th>
               </tr>
             </thead>
             <tbody id="reportsTableBody" class="divide-y divide-slate-200">
-              <tr><td colspan="13" class="px-3 py-6 text-center text-slate-400">Дані відсутні</td></tr>
+              <tr><td colspan="9" class="px-3 py-6 text-center text-slate-400">Дані ще не завантажені</td></tr>
             </tbody>
           </table>
         </div>
@@ -459,48 +527,45 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- TAB 4: SETTINGS & REFERENCE BOOKS -->
+    <!-- TAB 5: SETTINGS & LISTS -->
     <!-- =================================================================== -->
     <section id="sec-settings" class="hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-        <!-- Connection & Telegram Settings -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
-          <h2 class="text-lg font-bold text-[#1b365d]">Підключення до Google Таблиці «Спецодяг»</h2>
-          <p class="text-xs text-slate-500">Вставте URL розгорнутого веб-додатку Apps Script. Токен бота та ІД групи підтягнуться з вкладки Settings вашої таблиці.</p>
-
+          <h2 class="text-lg font-bold text-[#1b365d]">Підключення до Google Apps Script</h2>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">URL Google Apps Script Web App *</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Web App URL (Apps Script)</label>
             <input type="url" id="cfgScriptUrl" placeholder="https://script.google.com/macros/s/.../exec"
-                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono" />
+                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
           </div>
-
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Секретний ключ запитів (API_SECRET) *</label>
-            <input type="password" id="cfgApiSecret" value="PPE_2026_SECRET_KEY"
-                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono" />
+            <label class="block text-xs font-semibold text-slate-700 mb-1">API Secret Key</label>
+            <input type="text" id="cfgApiSecret" placeholder="PPE_2026_SECRET_KEY"
+                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
           </div>
-
-          <button onclick="saveLocalConnection()" class="px-4 py-2 rounded-lg bg-[#1b365d] hover:bg-blue-900 text-white text-xs font-semibold">
-            Підключити та синхронізувати
+          <button id="btnSaveLocalConn" onclick="saveLocalConnection(this)" class="px-4 py-2 rounded-lg bg-[#1b365d] hover:bg-blue-900 text-white text-xs font-semibold">
+            Зберегти підключення та оновити дані
           </button>
 
           <hr class="border-slate-200" />
 
-          <h3 class="text-sm font-bold text-[#1b365d]">Налаштування Telegram (вкладка Settings)</h3>
+          <h3 class="text-base font-bold text-[#1b365d]">Налаштування Telegram-бота (лист Settings)</h3>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Токен бота <span id="tgTokenHint" class="text-emerald-700"></span></label>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Токен бота <span id="tgTokenHint" class="text-slate-400 font-normal"></span></label>
               <input type="password" id="cfgTgToken" placeholder="Залиште порожнім, щоб не змінювати"
-                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono" />
+                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">ІД групи</label>
-              <input type="text" id="cfgTgChatId" placeholder="-100..."
-                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ІД групи (Chat ID)</label>
+              <input type="text" id="cfgTgChatId" placeholder="-1001234567890"
+                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
             </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Увімкнено</label>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Сповіщення увімкнено</label>
               <select id="cfgTgEnabled" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white">
                 <option value="Так">Так</option>
                 <option value="Ні">Ні</option>
@@ -515,78 +580,73 @@
             </div>
           </div>
 
-          <button onclick="saveRemoteSettings()" class="px-4 py-2 rounded-lg bg-[#2b5b84] hover:bg-blue-800 text-white text-xs font-semibold">
+          <button id="btnSaveRemoteSettings" onclick="saveRemoteSettings(this)" class="px-4 py-2 rounded-lg bg-[#2b5b84] hover:bg-blue-800 text-white text-xs font-semibold">
             Зберегти налаштування Telegram у таблицю
           </button>
         </div>
 
-        <!-- Reference Books Management -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-5">
-          <h2 class="text-lg font-bold text-[#1b365d]">Керування довідниками (Lists та Catalog)</h2>
-
-          <!-- Quick add to Lists -->
-          <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 space-y-3">
-            <div class="text-xs font-bold text-slate-700">Додати значення у вкладку Lists</div>
+          <div>
+            <h2 class="text-lg font-bold text-[#1b365d] mb-2">Доповнення довідників (лист Lists)</h2>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select id="listTargetCol" class="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white">
                 <option value="Посада">Посада</option>
                 <option value="Підрозділ">Підрозділ</option>
-                <option value="Комірник спецодягу">Комірник спецодягу</option>
                 <option value="Аутсорсинг">Аутсорсинг</option>
+                <option value="Комірник спецодягу">Комірник спецодягу</option>
                 <option value="Типи одягу">Типи одягу</option>
                 <option value="Колір">Колір</option>
                 <option value="Сезон">Сезон</option>
               </select>
-              <input type="text" id="listNewVal" placeholder="Нове значення..." class="rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
-              <button onclick="addListEntry()" class="rounded-lg bg-[#1b365d] hover:bg-blue-900 text-white text-xs font-semibold py-2">
-                + Додати
+              <input type="text" id="listNewVal" placeholder="Нове значення..." class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+              <button id="btnAddListEntry" onclick="addListEntry(this)" class="rounded-lg bg-[#1b365d] hover:bg-blue-900 text-white text-xs font-semibold py-2">
+                + Додати у довідник
               </button>
             </div>
           </div>
 
-          <!-- Add Catalog Item -->
-          <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 space-y-3">
-            <div class="text-xs font-bold text-slate-700">Додати номенклатуру одягу (Catalog)</div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <input type="text" id="catName" placeholder="Назва одягу (напр. Штани білі літні)" class="col-span-2 sm:col-span-3 rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+          <hr class="border-slate-200" />
+
+          <div>
+            <h3 class="text-base font-bold text-[#1b365d] mb-2">Додати номенклатуру в Catalog</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-2">
+              <input type="text" id="catName" placeholder="Назва (напр. Куртка біла)" class="col-span-2 rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
               <select id="catType" class="rounded-lg border border-slate-300 px-2 py-2 text-xs bg-white"></select>
               <select id="catColor" class="rounded-lg border border-slate-300 px-2 py-2 text-xs bg-white"></select>
               <select id="catSeason" class="rounded-lg border border-slate-300 px-2 py-2 text-xs bg-white"></select>
-              <div class="col-span-2">
-                <input type="number" id="catWearMonths" value="12" min="1" max="60" placeholder="Термін використання (міс.)" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
-              </div>
-              <button onclick="addCatalogEntry()" class="rounded-lg bg-[#2b5b84] hover:bg-blue-800 text-white text-xs font-semibold py-2">
-                + В каталог
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" id="catWearMonths" value="12" min="1" max="60" placeholder="Термін (міс.)" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+              <button id="btnAddCatalogEntry" onclick="addCatalogEntry(this)" class="rounded-lg bg-[#2b5b84] hover:bg-blue-800 text-white text-xs font-semibold py-2">
+                + Додати в Catalog
               </button>
             </div>
           </div>
 
-          <!-- Catalog Table -->
-          <div>
-            <div class="text-xs font-bold text-slate-700 mb-2">Довідник одягу (Catalog)</div>
-            <div class="max-h-56 overflow-y-auto border border-slate-200 rounded-lg">
-              <table class="w-full text-xs text-left">
-                <thead class="bg-slate-100 text-slate-700">
-                  <tr>
-                    <th class="px-2.5 py-1.5">Код</th>
-                    <th class="px-2.5 py-1.5">Назва одягу</th>
-                    <th class="px-2.5 py-1.5">Тип</th>
-                    <th class="px-2.5 py-1.5">Колір / Сезон</th>
-                    <th class="px-2.5 py-1.5 text-center">Міс.</th>
-                  </tr>
-                </thead>
-                <tbody id="catalogTableBody" class="divide-y divide-slate-200"></tbody>
-              </table>
-            </div>
+          <div class="max-h-56 overflow-y-auto border border-slate-200 rounded-lg">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-100 text-slate-700 font-semibold sticky top-0">
+                <tr>
+                  <th class="px-2.5 py-1.5">Код</th>
+                  <th class="px-2.5 py-1.5">Назва</th>
+                  <th class="px-2.5 py-1.5">Тип</th>
+                  <th class="px-2.5 py-1.5">Колір/Сезон</th>
+                  <th class="px-2.5 py-1.5 text-center">Міс.</th>
+                </tr>
+              </thead>
+              <tbody id="catalogTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
           </div>
         </div>
-
       </div>
     </section>
 
   </main>
 
   <script>
+    const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzg4W951yO1l8v2J6G450Y0q7E_A6pA1n_L2E16wG7mP599F8-N80L_Z5A/exec';
+    const DEFAULT_API_SECRET = 'PPE_2026_SECRET_KEY';
+
     let APP_STATE = {
       staff: [],
       catalog: [],
@@ -595,60 +655,86 @@
         types: ['штани', 'куртка', 'жилет', 'чоботи', 'черевики', 'шапка'],
         colors: ['білий', 'сірий', 'без кольору'],
         seasons: ['літній', 'зимовий', 'всі'],
-        departments: ['СГП', 'СТМЦ', 'Складське господарство'],
-        positions: ['Комірник СГП', 'Підсобний робітник СГП', 'Водій навантажувача СГП', 'Вагар СГП', 'Старший комірник СГП'],
-        outsourcing: ['Асмуд / СМГ', 'Натаніель / Приходженко', 'Благода / Парт воркс', 'Геленіум'],
-        storekeepers: ['Кльопа Віктор Вікторович']
+        departments: ['СГП', 'СТМЦ'],
+        positions: [],
+        outsourcing: [],
+        storekeepers: []
       },
       settings: {}
     };
 
     let issueBasket = [];
+    let returnBasket = [];
 
-    document.addEventListener('DOMContentLoaded', () => {
+    // =========================================================================
+    // VISUAL CLICK FEEDBACK HELPER
+    // =========================================================================
+    async function runWithButtonFeedback(btnOrId, loadingLabel, asyncFn) {
+      const btn = typeof btnOrId === 'string' ? document.getElementById(btnOrId) : btnOrId;
+      if (btn && btn.dataset.busy === '1') return;
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.dataset.busy = '1';
+        btn.disabled = true;
+        btn.innerHTML = `<span class="btn-spinner"></span>${esc(loadingLabel)}`;
+      }
+      try {
+        return await asyncFn();
+      } finally {
+        if (btn) {
+          btn.dataset.busy = '0';
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
+      }
+    }
+
+    // =========================================================================
+    // INIT & TABS
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!localStorage.getItem('ppe_script_url') && DEFAULT_SCRIPT_URL) {
+        localStorage.setItem('ppe_script_url', DEFAULT_SCRIPT_URL);
+      }
+      if (!localStorage.getItem('ppe_api_secret') && DEFAULT_API_SECRET) {
+        localStorage.setItem('ppe_api_secret', DEFAULT_API_SECRET);
+      }
+
+      document.getElementById('cfgScriptUrl').value = localStorage.getItem('ppe_script_url') || '';
+      document.getElementById('cfgApiSecret').value = localStorage.getItem('ppe_api_secret') || '';
+
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById('whIssueDate').value = today;
       document.getElementById('whReturnDate').value = today;
 
-      const savedUrl = localStorage.getItem('ppe_script_url') || '';
-      const savedSecret = localStorage.getItem('ppe_api_secret') || 'PPE_2026_SECRET_KEY';
-      document.getElementById('cfgScriptUrl').value = savedUrl;
-      document.getElementById('cfgApiSecret').value = savedSecret;
-
-      populateDropdowns();
-      updateTgPreview();
-
-      if (savedUrl) {
+      renderAll();
+      if (localStorage.getItem('ppe_script_url')) {
         syncAll();
-      } else {
-        switchTab('settings');
-        showToast('Вставте URL Google Apps Script у вкладці «Налаштування»', 'warn');
       }
     });
 
-    function switchTab(tabId) {
-      ['adaptation', 'replacement', 'warehouse', 'reports', 'settings'].forEach(t => {
-        document.getElementById('sec-' + t).classList.toggle('hidden', t !== tabId);
-        const btn = document.getElementById('tab-' + t);
-        if (t === tabId) {
-          btn.classList.add('active');
-          btn.classList.remove('text-slate-700');
-        } else {
-          btn.classList.remove('active');
-          btn.classList.add('text-slate-700');
-        }
+    function switchTab(tabName) {
+      ['adaptation', 'replacement', 'warehouse', 'reports', 'settings'].forEach(name => {
+        document.getElementById('sec-' + name).classList.toggle('hidden', name !== tabName);
+        const btn = document.getElementById('tab-' + name);
+        btn.classList.toggle('active', name === tabName);
+        btn.classList.toggle('text-slate-700', name !== tabName);
       });
     }
 
-    function showToast(msg, type = 'info') {
+    function showToast(msg, type = 'ok') {
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.className = 'fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white ' +
-        (type === 'err' ? 'bg-red-700' : type === 'warn' ? 'bg-amber-700' : 'bg-[#1b365d]');
+        (type === 'err' ? 'bg-red-700' : type === 'warn' ? 'bg-amber-600' : 'bg-slate-900');
       el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 4200);
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 4800);
     }
 
+    // =========================================================================
+    // API LAYER
+    // =========================================================================
     function getConfig() {
       return {
         url: (localStorage.getItem('ppe_script_url') || '').trim(),
@@ -656,24 +742,26 @@
       };
     }
 
-    async function syncAll() {
+    async function syncAll(btnEl) {
       const { url, secret } = getConfig();
       if (!url) {
-        showToast('Спочатку збережіть URL Apps Script у вкладці 4', 'warn');
+        showToast('Спочатку збережіть URL Apps Script у вкладці 5', 'warn');
         return;
       }
-      setConnBadge('Синхронізація...', 'amber');
-      try {
-        const res = await fetch(`${url}?action=getAll&secret=${encodeURIComponent(secret)}`);
-        const json = await res.json();
-        if (!json.ok) throw new Error(json.error || 'Помилка завантаження');
-        APP_STATE = json.data;
-        renderAll();
-        setConnBadge('Підключено • ' + new Date().toLocaleTimeString('uk-UA'), 'green');
-      } catch (err) {
-        setConnBadge('Помилка з\'єднання', 'red');
-        showToast('Помилка: ' + err.message, 'err');
-      }
+      return runWithButtonFeedback(btnEl || 'btnSyncAll', 'Оновлення...', async () => {
+        setConnBadge('Синхронізація...', 'amber');
+        try {
+          const res = await fetch(`${url}?action=getAll&secret=${encodeURIComponent(secret)}`);
+          const json = await res.json();
+          if (!json.ok) throw new Error(json.error || 'Помилка завантаження');
+          APP_STATE = json.data;
+          renderAll();
+          setConnBadge('Підключено • ' + new Date().toLocaleTimeString('uk-UA'), 'green');
+        } catch (err) {
+          setConnBadge('Помилка з\'єднання', 'red');
+          showToast('Помилка: ' + err.message, 'err');
+        }
+      });
     }
 
     async function postAction(action, payloadObj) {
@@ -713,6 +801,8 @@
       filterIssueEmployees();
       filterCardEmployees();
       renderEmployeeCard();
+      renderReturnBasket();
+      renderInvoiceSearchList();
       renderReports();
       renderCatalogTable();
       fillSettingsInputs();
@@ -739,6 +829,7 @@
       fillSelect('itemTypeSel', types);
       fillSelect('itemColorSel', colors);
       fillSelect('itemSeasonSel', seasons);
+
       fillSelect('catType', types);
       fillSelect('catColor', colors);
       fillSelect('catSeason', seasons);
@@ -751,24 +842,23 @@
         ).join('');
       if (prevCat) catSel.value = prevCat;
 
-      const catNames = Array.from(new Set((APP_STATE.catalog || []).map(c => c.name).filter(Boolean)));
-      fillSelect('repFilterName', catNames, 'Усі номенклатури');
-      fillSelect('repFilterType', types, 'Усі типи одягу');
-      fillSelect('repFilterPos', positions, 'Усі посади');
+      updateTgPreview();
     }
 
-    function fillSelect(id, items, placeholder) {
+    function fillSelect(id, items, emptyLabel) {
       const el = document.getElementById(id);
       if (!el) return;
       const prev = el.value;
-      let html = placeholder !== undefined ? `<option value="">${esc(placeholder)}</option>` : '';
+      let html = emptyLabel ? `<option value="">${esc(emptyLabel)}</option>` : '';
       html += (items || []).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
       el.innerHTML = html;
-      if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev;
+      if (prev && Array.from(el.options).some(o => o.value === prev)) {
+        el.value = prev;
+      }
     }
 
     // =========================================================================
-    // TAB 1: ADAPTATION
+    // TAB 1 & 2: ADAPTATION & REPLACEMENT
     // =========================================================================
     function capitalizeFirstClient(str) {
       const s = String(str || '').trim();
@@ -823,7 +913,7 @@
     const AC_CONFIG = {
       rep: { inputId: 'repStaffInput', hiddenId: 'repStaffSelect', dropId: 'repStaffDropdown', onlyAllowed: false, onSelect: () => onReplacementStaffChange() },
       wh: { inputId: 'whEmpInput', hiddenId: 'whEmpSelect', dropId: 'whEmpDropdown', onlyAllowed: false, onSelect: () => onSelectEmployeeForIssue() },
-      card: { inputId: 'cardEmpInput', hiddenId: 'cardEmpSelect', dropId: 'cardEmpDropdown', onlyAllowed: false, onSelect: () => renderEmployeeCard() }
+      card: { inputId: 'cardEmpInput', hiddenId: 'cardEmpSelect', dropId: 'cardEmpDropdown', onlyAllowed: false, onSelect: () => onSelectEmployeeForCard() }
     };
 
     document.addEventListener('click', (e) => {
@@ -846,7 +936,7 @@
       document.getElementById(cfg.hiddenId).value = '';
       if (key === 'rep') onReplacementStaffChange();
       if (key === 'wh') onSelectEmployeeForIssue();
-      if (key === 'card') renderEmployeeCard();
+      if (key === 'card') onSelectEmployeeForCard();
       renderStaffAutocomplete(key);
     }
 
@@ -915,11 +1005,8 @@
       const emp = (APP_STATE.staff || []).find(s => String(s.empId) === String(hid.value || ''));
       document.getElementById('repPosition').value = emp ? (emp.position || '') : '';
       document.getElementById('repDepartment').value = emp ? (emp.department || '') : '';
-      if (emp && emp.color) {
-        const colSel = document.getElementById('repColor');
-        if (Array.from(colSel.options).some(o => o.value === emp.color)) {
-          colSel.value = emp.color;
-        }
+      if (emp && emp.color && document.getElementById('repColor')) {
+        document.getElementById('repColor').value = emp.color;
       }
       updateReplacementPreview();
     }
@@ -953,25 +1040,23 @@
         showToast('Оберіть працівника з бази', 'warn');
         return;
       }
-      const btn = document.getElementById('btnSubmitRep');
-      btn.disabled = true;
-      try {
-        const res = await postAction('replaceClothing', {
-          empId: emp.empId,
-          fullName: emp.fullName,
-          color: document.getElementById('repColor').value,
-          allowed: document.getElementById('repAllowed').value,
-          reason: document.getElementById('repReason').value.trim(),
-          actor: 'Адаптація / Керівник'
-        });
-        showToast(`Заміну зафіксовано (${res.fullName}). Telegram: ${res.tgStatus}`);
-        document.getElementById('repReason').value = '';
-        updateReplacementPreview();
-      } catch (err) {
-        showToast(err.message, 'err');
-      } finally {
-        btn.disabled = false;
-      }
+      return runWithButtonFeedback('btnSubmitRep', 'Збереження...', async () => {
+        try {
+          const res = await postAction('replaceClothing', {
+            empId: emp.empId,
+            fullName: emp.fullName,
+            color: document.getElementById('repColor').value,
+            allowed: document.getElementById('repAllowed').value,
+            reason: document.getElementById('repReason').value.trim(),
+            actor: 'Адаптація / Керівник'
+          });
+          showToast(`Заміну зафіксовано (${res.fullName}). Telegram: ${res.tgStatus}`);
+          document.getElementById('repReason').value = '';
+          updateReplacementPreview();
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
     }
 
     async function submitAdaptation(e) {
@@ -982,25 +1067,23 @@
         showToast(`Працівник "${fullNameVal}" уже існує в базі (ID: ${existing.empId}). Для заміни перейдіть на вкладку 2.`, 'warn');
         return;
       }
-      const btn = document.getElementById('btnSubmitAdp');
-      btn.disabled = true;
-      try {
-        const res = await postAction('addStaff', {
-          fullName: document.getElementById('adpFullName').value.trim(),
-          position: document.getElementById('adpPosition').value,
-          department: document.getElementById('adpDepartment').value,
-          outsourcing: document.getElementById('adpOutsourcing').value,
-          color: document.getElementById('adpColor').value,
-          allowed: document.getElementById('adpAllowed').value,
-          actor: 'Фахівець з адаптації'
-        });
-        showToast(`Працівника додано (${res.empId}). Telegram: ${res.tgStatus}`);
-        resetAdaptationForm();
-      } catch (err) {
-        showToast(err.message, 'err');
-      } finally {
-        btn.disabled = false;
-      }
+      return runWithButtonFeedback('btnSubmitAdp', 'Збереження...', async () => {
+        try {
+          const res = await postAction('addStaff', {
+            fullName: document.getElementById('adpFullName').value.trim(),
+            position: document.getElementById('adpPosition').value,
+            department: document.getElementById('adpDepartment').value,
+            outsourcing: document.getElementById('adpOutsourcing').value,
+            color: document.getElementById('adpColor').value,
+            allowed: document.getElementById('adpAllowed').value,
+            actor: 'Фахівець з адаптації'
+          });
+          showToast(`Працівника додано (${res.empId}). Telegram: ${res.tgStatus}`);
+          resetAdaptationForm();
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
     }
 
     function resetAdaptationForm() {
@@ -1013,27 +1096,23 @@
     function renderRecentStaff() {
       const box = document.getElementById('recentStaffList');
       const q = (document.getElementById('staffSearchInp').value || '').trim().toLowerCase();
-      const all = APP_STATE.staff || [];
-      document.getElementById('staffTotalBadge').textContent = all.length;
+      const list = (APP_STATE.staff || [])
+        .filter(s => !q || s.fullName.toLowerCase().includes(q) || s.position.toLowerCase().includes(q))
+        .slice()
+        .reverse()
+        .slice(0, 40);
 
-      const filtered = [...all].reverse().filter(s =>
-        !q || s.fullName.toLowerCase().includes(q) || s.position.toLowerCase().includes(q)
-      ).slice(0, 30);
-
-      if (!filtered.length) {
-        box.innerHTML = '<p class="text-slate-400 text-xs">Записів не знайдено.</p>';
+      if (!list.length) {
+        box.innerHTML = '<p class="text-slate-400">Записів не знайдено</p>';
         return;
       }
-      box.innerHTML = filtered.map(s => `
-        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50 flex items-start justify-between gap-2">
+      box.innerHTML = list.map(s => `
+        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
           <div>
-            <div class="font-semibold text-slate-800 text-xs">${esc(s.fullName)} <span class="text-slate-400">(${esc(s.empId)})</span></div>
-            <div class="text-[11px] text-slate-500">${esc(s.position)} • ${esc(s.department)}</div>
-            <div class="text-[11px] text-slate-600 mt-0.5">
-              Колір: <b>${esc(s.color)}</b> ${s.outsourcing ? '• ' + esc(s.outsourcing) : ''}
-            </div>
+            <div class="font-semibold text-slate-900">${esc(s.fullName)} <span class="text-slate-400 font-normal">(${esc(s.empId)})</span></div>
+            <div class="text-slate-600">${esc(s.position)} • ${esc(s.department)} • Колір: <b>${esc(s.color)}</b></div>
           </div>
-          <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${s.allowed === 'ТАК' ? 'badge-ok' : 'badge-warn'}">
+          <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${String(s.allowed || '').toUpperCase() === 'ТАК' ? 'badge-ok' : 'badge-warn'}">
             ${esc(s.allowed)}
           </span>
         </div>
@@ -1041,7 +1120,7 @@
     }
 
     // =========================================================================
-    // TAB 2: WAREHOUSE
+    // TAB 3: WAREHOUSE (ISSUE, RETURN BASKET & INVOICES)
     // =========================================================================
     function filterIssueEmployees() {
       const hid = document.getElementById('whEmpSelect');
@@ -1076,6 +1155,18 @@
       }
     }
 
+    function onSelectEmployeeForCard() {
+      returnBasket = [];
+      renderReturnBasket();
+      renderEmployeeCard();
+      const empId = document.getElementById('cardEmpSelect').value;
+      const emp = (APP_STATE.staff || []).find(s => s.empId === empId);
+      if (emp && !document.getElementById('invSearchInput').value.trim()) {
+        document.getElementById('invSearchInput').value = emp.fullName;
+        renderInvoiceSearchList();
+      }
+    }
+
     function onCatalogQuickSelect() {
       const code = document.getElementById('catalogQuickSel').value;
       const c = (APP_STATE.catalog || []).find(x => x.code === code);
@@ -1090,20 +1181,18 @@
       const type = document.getElementById('itemTypeSel').value;
       const color = document.getElementById('itemColorSel').value;
       const season = document.getElementById('itemSeasonSel').value;
-      const qty = parseInt(document.getElementById('itemQtyInp').value, 10) || 1;
+      const qty = Math.max(1, parseInt(document.getElementById('itemQtyInp').value, 10) || 1);
 
-      const c = (APP_STATE.catalog || []).find(x => x.code === selCode) ||
-                (APP_STATE.catalog || []).find(x => x.type === type && x.color === color && x.season === season) ||
-                (APP_STATE.catalog || []).find(x => x.type === type && x.color === color) ||
-                (APP_STATE.catalog || []).find(x => x.type === type);
+      const catItem = (APP_STATE.catalog || []).find(x => x.code === selCode) ||
+        (APP_STATE.catalog || []).find(x => x.type === type && x.color === color && x.season === season);
 
       issueBasket.push({
-        code: c ? c.code : '',
-        name: c ? c.name : `${type} ${color} ${season}`,
+        code: catItem ? catItem.code : '',
+        name: catItem ? catItem.name : `${type} ${color} ${season}`,
         type,
         color,
         season,
-        wearMonths: c ? c.wearMonths : 12,
+        wearMonths: catItem ? catItem.wearMonths : 12,
         qty
       });
       renderIssueBasket();
@@ -1127,13 +1216,13 @@
           <td class="px-3 py-2 text-center">${it.wearMonths} міс.</td>
           <td class="px-3 py-2 text-center font-semibold">${it.qty}</td>
           <td class="px-3 py-2 text-right">
-            <button onclick="removeBasketItem(${idx})" class="text-red-600 hover:underline font-medium">Видалити</button>
+            <button type="button" onclick="removeBasketItem(${idx})" class="text-red-600 hover:underline font-medium">Видалити</button>
           </td>
         </tr>
       `).join('');
     }
 
-    async function submitIssueClothing() {
+    async function submitIssueClothing(btnEl) {
       const empId = document.getElementById('whEmpSelect').value;
       const emp = (APP_STATE.staff || []).find(s => s.empId === empId);
       if (!emp) {
@@ -1141,32 +1230,65 @@
         return;
       }
       if (!issueBasket.length) {
-        showToast('Додайте хоча б одну позицію одягу', 'warn');
+        showToast('Додайте хоча б одну позицію одягу до списку видачі', 'warn');
         return;
       }
-      try {
-        const res = await postAction('issueClothing', {
-          empId: emp.empId,
-          fullName: emp.fullName,
-          position: emp.position,
-          storekeeper: document.getElementById('whStorekeeperSel').value,
-          issueDate: document.getElementById('whIssueDate').value,
-          notes: document.getElementById('whNotes').value.trim(),
-          items: issueBasket
-        });
-        issueBasket = [];
-        renderIssueBasket();
-        document.getElementById('whNotes').value = '';
-        onSelectEmployeeForIssue();
-        document.getElementById('cardEmpSelect').value = emp.empId;
-        document.getElementById('cardEmpInput').value = emp.fullName;
-        renderEmployeeCard();
-        showToast(`Видачу зафіксовано (Дозвіл: Ні). Telegram: ${res.tgStatus || 'OK'}`);
-      } catch (err) {
-        showToast(err.message, 'err');
-      }
+      const itemsSnapshot = issueBasket.map(x => ({ ...x }));
+      const storekeeper = document.getElementById('whStorekeeperSel').value;
+      const issueDate = document.getElementById('whIssueDate').value;
+      const notes = document.getElementById('whNotes').value.trim();
+
+      return runWithButtonFeedback(btnEl || 'btnSubmitIssue', 'Запис та друк...', async () => {
+        try {
+          const res = await postAction('issueClothing', {
+            empId: emp.empId,
+            fullName: emp.fullName,
+            position: emp.position,
+            storekeeper,
+            issueDate,
+            notes,
+            items: itemsSnapshot
+          });
+          issueBasket = [];
+          renderIssueBasket();
+          document.getElementById('whNotes').value = '';
+          onSelectEmployeeForIssue();
+          document.getElementById('cardEmpSelect').value = emp.empId;
+          document.getElementById('cardEmpInput').value = emp.fullName;
+          returnBasket = [];
+          renderReturnBasket();
+          renderEmployeeCard();
+          document.getElementById('invSearchInput').value = emp.fullName;
+          renderInvoiceSearchList();
+
+          showToast(`Видачу зафіксовано (${res.docNo}). Telegram: ${res.tgStatus || 'OK'}`);
+
+          openInvoicePrintWindow({
+            docNo: res.docNo || ('ВИД-' + Date.now()),
+            docType: 'ISSUE',
+            docDate: issueDate,
+            fullName: emp.fullName,
+            position: emp.position,
+            department: emp.department,
+            outsourcing: emp.outsourcing,
+            storekeeper: storekeeper,
+            notes: notes,
+            items: itemsSnapshot.map(it => ({
+              code: it.code,
+              name: it.name,
+              color: it.color,
+              season: it.season,
+              wearMonths: it.wearMonths,
+              qty: it.qty
+            }))
+          });
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
     }
 
+    // --- Employee Card & Return Basket (Список здачі) ---
     function renderEmployeeCard() {
       const empId = document.getElementById('cardEmpSelect').value;
       const tbody = document.getElementById('employeeCardBody');
@@ -1174,7 +1296,7 @@
 
       if (!empId) {
         sumBox.classList.add('hidden');
-        tbody.innerHTML = '<tr><td colspan="6" class="px-3 py-6 text-center text-slate-400">Оберіть працівника зі списку вище</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="px-3 py-5 text-center text-slate-400">Оберіть працівника зі списку вище</td></tr>';
         return;
       }
 
@@ -1187,7 +1309,7 @@
       }
 
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="px-3 py-6 text-center text-slate-400">Цьому працівнику ще не видавався одяг</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="px-3 py-5 text-center text-slate-400">Цьому працівнику ще не видавався одяг</td></tr>';
         return;
       }
 
@@ -1196,6 +1318,16 @@
         const returned = Number(m.qtyReturned || 0);
         const onHand = Math.max(0, issued - returned);
         const wear = calcWearInfo(m);
+        const inReturnList = returnBasket.find(r => String(r.moveId) === String(m.moveId));
+
+        let actionCell = `<span class="text-[11px]">Здано ${esc(m.returnDate)}</span>`;
+        if (onHand > 0) {
+          if (inReturnList) {
+            actionCell = `<span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-[11px] font-semibold">У списку (${inReturnList.qtyReturned})</span>`;
+          } else {
+            actionCell = `<button type="button" onclick="addReturnBasketItem('${esc(m.moveId)}')" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">+ До здачі (${onHand})</button>`;
+          }
+        }
 
         return `
           <tr class="${onHand === 0 ? 'bg-slate-50 text-slate-400' : ''}">
@@ -1204,39 +1336,442 @@
             <td class="px-3 py-2">${esc(m.issueDate)} (${issued} шт.)</td>
             <td class="px-3 py-2 text-center font-bold ${onHand > 0 ? 'text-blue-700' : ''}">${onHand}</td>
             <td class="px-3 py-2 text-center">${wear.monthsFact} / ${wear.normMonths}</td>
+            <td class="px-3 py-2 text-right">${actionCell}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function addReturnBasketItem(moveId) {
+      const m = (APP_STATE.movements || []).find(x => String(x.moveId) === String(moveId));
+      if (!m) return;
+      const issued = Number(m.qtyIssued || 0);
+      const returned = Number(m.qtyReturned || 0);
+      const onHand = Math.max(0, issued - returned);
+      if (onHand <= 0) return;
+
+      if (returnBasket.some(r => String(r.moveId) === String(moveId))) {
+        showToast('Ця позиція вже додана до списку здачі', 'warn');
+        return;
+      }
+
+      returnBasket.push({
+        moveId: m.moveId,
+        code: m.code || '',
+        name: m.name || m.type,
+        color: m.color || '',
+        season: m.season || '',
+        wearMonths: m.wearMonths || 12,
+        maxQty: onHand,
+        qtyReturned: onHand
+      });
+      renderReturnBasket();
+      renderEmployeeCard();
+    }
+
+    function updateReturnBasketQty(idx, rawVal) {
+      const item = returnBasket[idx];
+      if (!item) return;
+      let val = parseInt(rawVal, 10) || 1;
+      val = Math.max(1, Math.min(item.maxQty, val));
+      item.qtyReturned = val;
+      renderReturnBasket();
+    }
+
+    function removeReturnBasketItem(idx) {
+      returnBasket.splice(idx, 1);
+      renderReturnBasket();
+      renderEmployeeCard();
+    }
+
+    function renderReturnBasket() {
+      const tbody = document.getElementById('returnBasketBody');
+      const cntEl = document.getElementById('returnBasketCount');
+      if (cntEl) cntEl.textContent = `${returnBasket.length} поз.`;
+      if (!tbody) return;
+
+      if (!returnBasket.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="px-3 py-3 text-center text-slate-400">Натисніть «+ До здачі» навпроти позицій вище</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = returnBasket.map((it, idx) => `
+        <tr>
+          <td class="px-2.5 py-1.5 font-medium">${esc(it.name)}</td>
+          <td class="px-2.5 py-1.5">${esc(it.color)} / ${esc(it.season)}</td>
+          <td class="px-2.5 py-1.5 text-center">
+            <input type="number" min="1" max="${it.maxQty}" value="${it.qtyReturned}"
+                   onchange="updateReturnBasketQty(${idx}, this.value)"
+                   class="w-14 text-center rounded border border-slate-300 px-1 py-0.5 text-xs font-semibold" />
+            <span class="text-[10px] text-slate-400">/ ${it.maxQty}</span>
+          </td>
+          <td class="px-2.5 py-1.5 text-right">
+            <button type="button" onclick="removeReturnBasketItem(${idx})" class="text-red-600 hover:underline font-medium">Прибрати</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function submitReturnBatch(btnEl) {
+      const empId = document.getElementById('cardEmpSelect').value;
+      const emp = (APP_STATE.staff || []).find(s => s.empId === empId);
+      if (!emp) {
+        showToast('Оберіть працівника у картці праворуч', 'warn');
+        return;
+      }
+      if (!returnBasket.length) {
+        showToast('Список здачі порожній. Додайте позиції кнопкою «+ До здачі»', 'warn');
+        return;
+      }
+      const returnDate = document.getElementById('whReturnDate').value;
+      if (!returnDate) {
+        showToast('Вкажіть дату повернення', 'warn');
+        return;
+      }
+      const acceptedBy = document.getElementById('whAcceptStorekeeperSel').value;
+      const notes = document.getElementById('whReturnNotes').value.trim();
+      const snapshot = returnBasket.map(x => ({ ...x }));
+
+      return runWithButtonFeedback(btnEl || 'btnSubmitReturn', 'Оформлення здачі...', async () => {
+        try {
+          const res = await postAction('returnClothingBatch', {
+            empId: emp.empId,
+            fullName: emp.fullName,
+            position: emp.position,
+            returnDate,
+            acceptedBy,
+            notes,
+            items: snapshot.map(x => ({ moveId: x.moveId, qtyReturned: x.qtyReturned }))
+          });
+          returnBasket = [];
+          document.getElementById('whReturnNotes').value = '';
+          renderReturnBasket();
+          renderEmployeeCard();
+          document.getElementById('invSearchInput').value = emp.fullName;
+          renderInvoiceSearchList();
+
+          showToast(`Здачу зафіксовано (${res.docNo})`);
+
+          openInvoicePrintWindow({
+            docNo: res.docNo || ('ЗДЧ-' + Date.now()),
+            docType: 'RETURN',
+            docDate: returnDate,
+            fullName: emp.fullName,
+            position: emp.position,
+            department: emp.department,
+            outsourcing: emp.outsourcing,
+            storekeeper: acceptedBy,
+            notes: notes,
+            items: snapshot.map(it => ({
+              code: it.code,
+              name: it.name,
+              color: it.color,
+              season: it.season,
+              wearMonths: it.wearMonths,
+              qty: it.qtyReturned
+            }))
+          });
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
+    }
+
+    // =========================================================================
+    // INVOICE GROUPING, SEARCH & 2-COPY PRINT TEMPLATE
+    // =========================================================================
+    function buildInvoiceRegistry() {
+      const map = new Map();
+      const staffMap = new Map();
+      (APP_STATE.staff || []).forEach(s => staffMap.set(s.fullName, s));
+
+      (APP_STATE.movements || []).forEach(m => {
+        const emp = staffMap.get(m.fullName) || {};
+        // 1. Issue invoice
+        const issueKey = m.issueDocNo
+          ? `ISSUE::${m.issueDocNo}`
+          : `ISSUE_LEGACY::${m.fullName}::${m.issueDate}::${m.issuedBy}`;
+        if (!map.has(issueKey)) {
+          map.set(issueKey, {
+            key: issueKey,
+            docNo: m.issueDocNo || `ВИД-${(m.issueDate || '').replace(/-/g, '')}-${m.moveId}`,
+            docType: 'ISSUE',
+            docDate: m.issueDate || '',
+            fullName: m.fullName || '',
+            position: m.position || emp.position || '',
+            department: emp.department || '',
+            outsourcing: emp.outsourcing || '',
+            storekeeper: m.issuedBy || '',
+            notes: m.notes || '',
+            items: []
+          });
+        }
+        map.get(issueKey).items.push({
+          code: m.code,
+          name: m.name || m.type,
+          color: m.color,
+          season: m.season,
+          wearMonths: m.wearMonths,
+          qty: Number(m.qtyIssued || 0)
+        });
+
+        // 2. Return invoice (if any returned)
+        if (Number(m.qtyReturned || 0) > 0 && m.returnDate) {
+          // If multiple return docs separated by comma, attach to the latest docNo
+          const docParts = String(m.returnDocNo || '').split(',').map(x => x.trim()).filter(Boolean);
+          const primaryRetDoc = docParts.length ? docParts[docParts.length - 1] : '';
+          const retKey = primaryRetDoc
+            ? `RETURN::${primaryRetDoc}`
+            : `RETURN_LEGACY::${m.fullName}::${m.returnDate}::${m.acceptedBy}`;
+
+          if (!map.has(retKey)) {
+            map.set(retKey, {
+              key: retKey,
+              docNo: primaryRetDoc || `ЗДЧ-${(m.returnDate || '').replace(/-/g, '')}-${m.moveId}`,
+              docType: 'RETURN',
+              docDate: m.returnDate || '',
+              fullName: m.fullName || '',
+              position: m.position || emp.position || '',
+              department: emp.department || '',
+              outsourcing: emp.outsourcing || '',
+              storekeeper: m.acceptedBy || '',
+              notes: '',
+              items: []
+            });
+          }
+          map.get(retKey).items.push({
+            code: m.code,
+            name: m.name || m.type,
+            color: m.color,
+            season: m.season,
+            wearMonths: m.wearMonths,
+            qty: Number(m.qtyReturned || 0)
+          });
+        }
+      });
+
+      return Array.from(map.values()).sort((a, b) => (b.docDate || '').localeCompare(a.docDate || ''));
+    }
+
+    let CURRENT_INVOICES = [];
+
+    function renderInvoiceSearchList() {
+      const tbody = document.getElementById('invoiceSearchBody');
+      if (!tbody) return;
+      const q = (document.getElementById('invSearchInput')?.value || '').trim().toLowerCase();
+      const typeFilter = document.getElementById('invTypeFilter')?.value || 'ALL';
+
+      CURRENT_INVOICES = buildInvoiceRegistry().filter(inv => {
+        if (typeFilter !== 'ALL' && inv.docType !== typeFilter) return false;
+        if (!q) return true;
+        return inv.fullName.toLowerCase().includes(q) || inv.docNo.toLowerCase().includes(q);
+      });
+
+      const shown = CURRENT_INVOICES.slice(0, 40);
+      if (!shown.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-3 py-5 text-center text-slate-400">Накладних за цим запитом не знайдено</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = shown.map((inv, idx) => {
+        const itemsText = inv.items.map(it => `${it.name} (${it.qty} шт.)`).join(', ');
+        const badge = inv.docType === 'ISSUE'
+          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800">Видача</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Здача</span>';
+        return `
+          <tr>
+            <td class="px-3 py-2 font-mono font-bold text-[#1b365d]">${esc(inv.docNo)}</td>
+            <td class="px-3 py-2">${badge}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${esc(inv.docDate)}</td>
+            <td class="px-3 py-2 font-semibold">${esc(inv.fullName)}</td>
+            <td class="px-3 py-2 text-slate-600">${esc(itemsText)}</td>
+            <td class="px-3 py-2">${esc(inv.storekeeper)}</td>
             <td class="px-3 py-2 text-right">
-              ${onHand > 0
-                ? `<button onclick="markReturned('${esc(m.moveId)}', ${onHand})" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">Здати (${onHand})</button>`
-                : `<span class="text-[11px]">Здано ${esc(m.returnDate)}</span>`
-              }
+              <button type="button" onclick="reprintInvoiceByIndex(${idx})" class="px-2.5 py-1 rounded bg-[#1b365d] hover:bg-blue-900 text-white text-[11px] font-semibold">
+                Друк (2 прим.)
+              </button>
             </td>
           </tr>
         `;
       }).join('');
     }
 
-    async function markReturned(moveId, qtyToReturn) {
-      const returnDate = document.getElementById('whReturnDate').value;
-      const acceptedBy = document.getElementById('whAcceptStorekeeperSel').value;
-      if (!returnDate) {
-        showToast('Вкажіть дату повернення', 'warn');
-        return;
-      }
+    async function reprintInvoiceByIndex(idx) {
+      const inv = CURRENT_INVOICES[idx];
+      if (!inv) return;
+      openInvoicePrintWindow(inv, true);
+      const actor = document.getElementById('whStorekeeperSel')?.value || 'Комірник';
       try {
-        await postAction('returnClothing', {
-          moveId,
-          qtyReturned: qtyToReturn,
-          returnDate,
-          acceptedBy
+        await postAction('logReprint', {
+          docNo: inv.docNo,
+          docType: inv.docType === 'ISSUE' ? 'Видача' : 'Здача',
+          fullName: inv.fullName,
+          actor
         });
-        showToast('Повернення одягу зафіксовано');
-      } catch (err) {
-        showToast(err.message, 'err');
+      } catch (e) {
+        // Silent log fallback
       }
     }
 
+    function openInvoicePrintWindow(inv, isReprint = false) {
+      const isIssue = inv.docType === 'ISSUE';
+      const titleText = isIssue
+        ? 'НАКЛАДНА НА ВИДАЧУ СПЕЦОДЯГУ В ОСОБИСТЕ КОРИСТУВАННЯ'
+        : 'НАКЛАДНА НА ПОВЕРНЕННЯ (ЗДАЧУ) СПЕЦОДЯГУ НА СКЛАД';
+      const dateLabel = isIssue ? 'Дата видачі' : 'Дата повернення';
+      const keeperRole = isIssue ? 'Комірник (видав)' : 'Комірник (прийняв)';
+      const workerAction = isIssue ? 'Спецодяг у зазначеній кількості та належної якості ОТРИМАВ' : 'Спецодяг у зазначеній кількості ЗДАВ';
+      const empType = inv.outsourcing ? `Аутсорсинг (${inv.outsourcing})` : 'Штат';
+
+      const formatUaDate = (iso) => {
+        if (!iso) return '«___» __________ 202_ р.';
+        const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return m ? `${m[3]}.${m[2]}.${m[1]} р.` : iso;
+      };
+
+      const totalQty = (inv.items || []).reduce((acc, x) => acc + Number(x.qty || 0), 0);
+
+      const buildCopyHtml = (copyLabel) => `
+        <div class="copy-box">
+          <div class="top-row">
+            <div>
+              <div class="doc-title">${titleText} № ${esc(inv.docNo)} ${isReprint ? '<span class="reprint-tag">[ДУБЛІКАТ]</span>' : ''}</div>
+              <div class="doc-sub">Склад спецодягу (СГП / СТМЦ) • Підстава: Електронний журнал обліку спецодягу</div>
+            </div>
+            <div class="copy-badge">${copyLabel}</div>
+          </div>
+
+          <table class="meta-table">
+            <tr>
+              <td width="55%"><b>Працівник (ПІП):</b> ${esc(inv.fullName)}</td>
+              <td width="45%"><b>${dateLabel}:</b> ${esc(formatUaDate(inv.docDate))}</td>
+            </tr>
+            <tr>
+              <td><b>Посада / Підрозділ:</b> ${esc(inv.position)} / ${esc(inv.department || '—')}</td>
+              <td><b>Форма зайнятості:</b> ${esc(empType)}</td>
+            </tr>
+            ${inv.notes ? `<tr><td colspan="2"><b>Примітка:</b> ${esc(inv.notes)}</td></tr>` : ''}
+          </table>
+
+          <table class="items-table">
+            <thead>
+              <tr>
+                <th width="6%">№</th>
+                <th width="12%">Код</th>
+                <th width="42%">Найменування спецодягу</th>
+                <th width="18%">Колір / Сезон</th>
+                <th width="12%">Норма (міс.)</th>
+                <th width="10%">К-сть, шт.</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(inv.items || []).map((it, i) => `
+                <tr>
+                  <td align="center">${i + 1}</td>
+                  <td align="center">${esc(it.code || '—')}</td>
+                  <td>${esc(it.name)}</td>
+                  <td align="center">${esc(it.color || '—')} / ${esc(it.season || '—')}</td>
+                  <td align="center">${esc(it.wearMonths || 12)}</td>
+                  <td align="center"><b>${esc(it.qty)}</b></td>
+                </tr>
+              `).join('')}
+              <tr class="total-row">
+                <td colspan="5" align="right"><b>Разом одиниць за накладною:</b></td>
+                <td align="center"><b>${totalQty} шт.</b></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="legal-note">
+            ${isIssue
+              ? 'Працівник ознайомлений із нормативним строком носіння та зобов’язується дбайливо ставитися до виданого спецодягу й повернути його при заміні або звільненні.'
+              : 'Підтверджую фактичне повернення зазначених одиниць спецодягу на склад.'}
+          </div>
+
+          <div class="signs-grid">
+            <div class="sign-col">
+              <div class="sign-title">${keeperRole}:</div>
+              <div class="sign-line">_____________________ / ${esc(inv.storekeeper || '_______________')} /</div>
+              <div class="sign-hint">(підпис, ПІП)</div>
+            </div>
+            <div class="sign-col">
+              <div class="sign-title">${workerAction}:</div>
+              <div class="sign-line">_____________________ / ${esc(inv.fullName)} /</div>
+              <div class="sign-hint">(власноручний підпис працівника, ПІП)</div>
+            </div>
+          </div>
+          <div class="copy-ack">
+            Примірник накладної працівник отримав на руки: _____________________ (підпис працівника)
+          </div>
+        </div>
+      `;
+
+      const win = window.open('', '_blank', 'width=900,height=1050');
+      if (!win) {
+        showToast('Дозвольте спливаючі вікна у браузері для друку накладної', 'warn');
+        return;
+      }
+
+      win.document.write(`
+        <!DOCTYPE html>
+        <html lang="uk">
+        <head>
+          <meta charset="UTF-8" />
+          <title>Накладна № ${esc(inv.docNo)}</title>
+          <style>
+            @page { size: A4 portrait; margin: 10mm 12mm; }
+            body { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0; padding: 0; font-size: 11px; }
+            .no-print { background: #1b365d; color: #fff; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; }
+            .no-print button { background: #10b981; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
+            .sheet { padding: 8px 12px; }
+            .copy-box { border: 1.5px solid #000; padding: 10px 12px; margin-bottom: 10px; page-break-inside: avoid; }
+            .cut-line { border-top: 1px dashed #666; text-align: center; font-size: 9px; color: #555; margin: 8px 0; position: relative; }
+            .cut-line span { background: #fff; padding: 0 8px; position: relative; top: -6px; }
+            .top-row { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #000; padding-bottom: 6px; margin-bottom: 8px; }
+            .doc-title { font-size: 13px; font-weight: bold; }
+            .doc-sub { font-size: 10px; color: #333; margin-top: 2px; }
+            .reprint-tag { font-size: 11px; border: 1px solid #000; padding: 1px 4px; }
+            .copy-badge { border: 1px solid #000; padding: 3px 8px; font-size: 10px; font-weight: bold; white-space: nowrap; }
+            .meta-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 11px; }
+            .meta-table td { padding: 3px 4px; border: 1px solid #999; }
+            .items-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 11px; }
+            .items-table th, .items-table td { border: 1px solid #000; padding: 4px 6px; }
+            .items-table th { background: #e5e7eb; font-weight: bold; }
+            .total-row td { background: #f3f4f6; }
+            .legal-note { font-size: 10px; color: #222; margin-bottom: 10px; font-style: italic; }
+            .signs-grid { display: flex; justify-content: space-between; gap: 16px; margin-top: 8px; }
+            .sign-col { width: 48%; }
+            .sign-title { font-weight: bold; font-size: 10.5px; margin-bottom: 14px; }
+            .sign-line { font-size: 11px; }
+            .sign-hint { font-size: 9px; color: #555; margin-top: 2px; }
+            .copy-ack { margin-top: 10px; padding-top: 6px; border-top: 1px dotted #666; font-size: 10.5px; font-weight: bold; }
+            @media print {
+              .no-print { display: none !important; }
+              .sheet { padding: 0; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="no-print">
+            <div>Накладна № <b>${esc(inv.docNo)}</b> — сформовано 2 примірники (для складу та для працівника)</div>
+            <button onclick="window.print()">Друкувати накладну</button>
+          </div>
+          <div class="sheet">
+            ${buildCopyHtml('ПРИМІРНИК №1 • СКЛАД / ОБЛІК')}
+            <div class="cut-line"><span>лінія відрізу</span></div>
+            ${buildCopyHtml('ПРИМІРНИК №2 • ВИДАЄТЬСЯ ПРАЦІВНИКУ')}
+          </div>
+          <script>
+            window.onload = function() { setTimeout(function() { window.print(); }, 250); };
+          <\/script>
+        </body>
+        </html>
+      `);
+      win.document.close();
+    }
+
     // =========================================================================
-    // TAB 3: REPORTS
+    // TAB 4: REPORTS
     // =========================================================================
     function calcWearInfo(m) {
       const issued = Number(m.qtyIssued || 0);
@@ -1260,78 +1795,75 @@
     }
 
     function renderReports() {
-      const movs = APP_STATE.movements || [];
-      const fName = document.getElementById('repFilterName').value;
-      const fType = document.getElementById('repFilterType').value;
-      const fPos = document.getElementById('repFilterPos').value;
-      const fStatus = document.getElementById('repFilterStatus').value;
+      const nameQ = (document.getElementById('repFilterName').value || '').trim().toLowerCase();
+      const statusQ = document.getElementById('repFilterStatus').value;
 
-      let totalOnHand = 0, warnCount = 0, overdueCount = 0;
-      const enriched = movs.map(m => {
+      let activeItems = 0;
+      let soonWear = 0;
+      let overdue = 0;
+
+      const enriched = (APP_STATE.movements || []).map(m => {
         const w = calcWearInfo(m);
-        totalOnHand += w.onHand;
-        if (w.status === 'На руках' && w.monthsFact >= w.normMonths * 0.8) warnCount++;
-        if (w.status === 'На руках(довше норми)') overdueCount++;
+        if (w.onHand > 0) {
+          activeItems += w.onHand;
+          if (w.monthsFact > w.normMonths) overdue += w.onHand;
+          else if (w.monthsFact >= w.normMonths * 0.8) soonWear += w.onHand;
+        }
         return { ...m, ...w };
       });
 
       document.getElementById('kpiStaff').textContent = (APP_STATE.staff || []).length;
-      document.getElementById('kpiOnHand').textContent = totalOnHand;
-      document.getElementById('kpiWarn').textContent = warnCount;
-      document.getElementById('kpiOverdue').textContent = overdueCount;
+      document.getElementById('kpiActiveItems').textContent = activeItems;
+      document.getElementById('kpiSoonWear').textContent = soonWear;
+      document.getElementById('kpiOverdue').textContent = overdue;
 
       const filtered = enriched.filter(r => {
-        if (fName && r.name !== fName) return false;
-        if (fType && r.type !== fType) return false;
-        if (fPos && r.position !== fPos) return false;
-        if (fStatus && r.status !== fStatus) return false;
+        if (nameQ && !r.fullName.toLowerCase().includes(nameQ)) return false;
+        if (statusQ !== 'ALL' && r.status !== statusQ) return false;
         return true;
       });
 
       const tbody = document.getElementById('reportsTableBody');
       if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="13" class="px-3 py-6 text-center text-slate-400">Записів за обраними фільтрами немає</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="px-3 py-6 text-center text-slate-400">Записів за обраними фільтрами не знайдено</td></tr>';
         return;
       }
 
       tbody.innerHTML = filtered.map(r => {
-        const badgeClass = r.status === 'На руках(довше норми)' ? 'badge-over' :
-                           r.status === 'На руках' ? 'badge-ok' :
-                           r.status === 'Здано(раніше норми)' ? 'badge-warn' : 'badge-ret';
-        const storekeeper = r.issuedBy || r.acceptedBy || '-';
+        const badgeCls =
+          r.status === 'На руках(довше норми)' ? 'badge-over' :
+          r.status === 'На руках' ? 'badge-ok' :
+          r.status === 'Здано(раніше норми)' ? 'badge-warn' : 'badge-ret';
+
         return `
           <tr>
-            <td class="px-3 py-2 font-medium">${esc(r.fullName)}</td>
+            <td class="px-3 py-2 font-semibold">${esc(r.fullName)}</td>
             <td class="px-3 py-2 text-slate-600">${esc(r.position)}</td>
-            <td class="px-3 py-2 font-semibold">${esc(r.name)}</td>
-            <td class="px-3 py-2">${esc(r.type)}</td>
-            <td class="px-3 py-2">${esc(r.color)}</td>
-            <td class="px-3 py-2">${esc(r.season)}</td>
+            <td class="px-3 py-2 font-medium">${esc(r.name || r.type)}</td>
+            <td class="px-3 py-2">${esc(r.color)} / ${esc(r.season)}</td>
+            <td class="px-3 py-2 text-center">${r.qtyIssued}</td>
             <td class="px-3 py-2 text-center font-bold">${r.onHand}</td>
-            <td class="px-3 py-2 text-center">${esc(r.issueDate)}</td>
-            <td class="px-3 py-2 text-center">${esc(r.returnDate || '-')}</td>
-            <td class="px-3 py-2 text-slate-700">${esc(storekeeper)}</td>
-            <td class="px-3 py-2 text-center font-semibold">${r.normMonths}</td>
-            <td class="px-3 py-2 text-center font-semibold">${r.monthsFact}</td>
-            <td class="px-3 py-2 text-center">
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}">${esc(r.status)}</span>
-            </td>
+            <td class="px-3 py-2">${esc(r.issueDate)}</td>
+            <td class="px-3 py-2 text-center">${r.normMonths} / <b>${r.monthsFact}</b></td>
+            <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${badgeCls}">${esc(r.status)}</span></td>
           </tr>
         `;
       }).join('');
     }
 
     function exportReportsCsv() {
-      const rows = [['ПІП', 'Посада', 'Назва одягу', 'Тип одягу', 'Колір', 'Сезон', 'На руках', 'Дата видачі', 'Дата повернення', 'Комірник', 'Норма, місяців', 'Факт, місяців', 'Статус']];
+      const headers = ['ІД Руху', 'Накладна видачі', 'Накладна здачі', 'ПІП', 'Посада', 'Назва одягу', 'Колір', 'Сезон', 'Видано', 'На руках', 'Дата видачі', 'Норма, місяців', 'Факт, місяців', 'Статус'];
+      const rows = [headers];
       (APP_STATE.movements || []).forEach(m => {
         const w = calcWearInfo(m);
-        const storekeeper = m.issuedBy || m.acceptedBy || '';
-        const factComma = String(Number(w.monthsFact || 0).toFixed(1)).replace('.', ',');
-        rows.push([m.fullName, m.position, m.name, m.type, m.color, m.season, w.onHand, m.issueDate, m.returnDate || '', storekeeper, w.normMonths, factComma, w.status]);
+        rows.push([
+          m.moveId, m.issueDocNo, m.returnDocNo, m.fullName, m.position, m.name || m.type, m.color, m.season,
+          m.qtyIssued, w.onHand, m.issueDate, w.normMonths, String(w.monthsFact).replace('.', ','), w.status
+        ]);
       });
       const csv = '\uFEFF' + rows.map((r, rIdx) => r.map((v, cIdx) => {
         const s = String(v ?? '').replace(/"/g, '""');
-        if (rIdx > 0 && cIdx === 11 && s !== '') {
+        if (rIdx > 0 && cIdx === 12 && s !== '') {
           return `="${s}"`;
         }
         return `"${s}"`;
@@ -1344,12 +1876,12 @@
     }
 
     // =========================================================================
-    // TAB 4: SETTINGS & LISTS
+    // TAB 5: SETTINGS & LISTS
     // =========================================================================
-    function saveLocalConnection() {
+    function saveLocalConnection(btnEl) {
       localStorage.setItem('ppe_script_url', document.getElementById('cfgScriptUrl').value.trim());
       localStorage.setItem('ppe_api_secret', document.getElementById('cfgApiSecret').value.trim());
-      syncAll();
+      syncAll(btnEl);
     }
 
     function fillSettingsInputs() {
@@ -1360,38 +1892,42 @@
       document.getElementById('tgTokenHint').textContent = s.hasToken ? `(збережено: ${s.tokenMasked})` : '(не задано)';
     }
 
-    async function saveRemoteSettings() {
-      try {
-        await postAction('saveSettings', {
-          settings: {
-            token: document.getElementById('cfgTgToken').value.trim(),
-            chatId: document.getElementById('cfgTgChatId').value.trim(),
-            enabled: document.getElementById('cfgTgEnabled').value,
-            template: document.getElementById('cfgMsgTemplate').value.trim()
-          },
-          actor: 'Адмін'
-        });
-        document.getElementById('cfgTgToken').value = '';
-        showToast('Налаштування Telegram збережено у таблицю');
-      } catch (err) {
-        showToast(err.message, 'err');
-      }
+    async function saveRemoteSettings(btnEl) {
+      return runWithButtonFeedback(btnEl || 'btnSaveRemoteSettings', 'Збереження...', async () => {
+        try {
+          await postAction('saveSettings', {
+            settings: {
+              token: document.getElementById('cfgTgToken').value.trim(),
+              chatId: document.getElementById('cfgTgChatId').value.trim(),
+              enabled: document.getElementById('cfgTgEnabled').value,
+              template: document.getElementById('cfgMsgTemplate').value.trim()
+            },
+            actor: 'Адмін'
+          });
+          document.getElementById('cfgTgToken').value = '';
+          showToast('Налаштування Telegram збережено у таблицю');
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
     }
 
-    async function addListEntry() {
+    async function addListEntry(btnEl) {
       const colHeader = document.getElementById('listTargetCol').value;
       const value = document.getElementById('listNewVal').value.trim();
       if (!value) return;
-      try {
-        await postAction('addListItem', { colHeader, value, actor: 'Адмін' });
-        document.getElementById('listNewVal').value = '';
-        showToast(`Додано "${value}" у колонку "${colHeader}"`);
-      } catch (err) {
-        showToast(err.message, 'err');
-      }
+      return runWithButtonFeedback(btnEl || 'btnAddListEntry', 'Додавання...', async () => {
+        try {
+          await postAction('addListItem', { colHeader, value, actor: 'Адмін' });
+          document.getElementById('listNewVal').value = '';
+          showToast(`Додано "${value}" у колонку "${colHeader}"`);
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
     }
 
-    async function addCatalogEntry() {
+    async function addCatalogEntry(btnEl) {
       const name = document.getElementById('catName').value.trim();
       const type = document.getElementById('catType').value;
       const color = document.getElementById('catColor').value;
@@ -1401,13 +1937,15 @@
         showToast('Введіть назву одягу', 'warn');
         return;
       }
-      try {
-        await postAction('addCatalogItem', { name, type, color, season, wearMonths, actor: 'Адмін' });
-        document.getElementById('catName').value = '';
-        showToast('Позицію додано у Catalog');
-      } catch (err) {
-        showToast(err.message, 'err');
-      }
+      return runWithButtonFeedback(btnEl || 'btnAddCatalogEntry', 'Додавання...', async () => {
+        try {
+          await postAction('addCatalogItem', { name, type, color, season, wearMonths, actor: 'Адмін' });
+          document.getElementById('catName').value = '';
+          showToast('Позицію додано у Catalog');
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
     }
 
     function renderCatalogTable() {
