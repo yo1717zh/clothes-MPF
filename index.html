@@ -1,0 +1,1888 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Журнал обліку спецодягу — СГП / СТМЦ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; color: #0f172a; }
+    .tab-btn.active { background-color: #1b365d; color: #ffffff; border-color: #1b365d; }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-over { background: #fee2e2; color: #991b1b; }
+    .badge-ret { background: #e2e8f0; color: #334155; }
+    .ac-panel {
+      position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 40;
+      max-height: 260px; overflow-y: auto; background: #ffffff;
+      border: 1px solid #cbd5e1; border-radius: 0.75rem;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.16);
+    }
+    .ac-item { padding: 0.55rem 0.75rem; cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+    .ac-item:last-child { border-bottom: none; }
+    .ac-item:hover, .ac-item.active { background: #eff6ff; }
+    button:active:not(:disabled) { transform: scale(0.985); }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn-spinner {
+      display: inline-block; width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,0.35); border-top-color: #ffffff;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+      vertical-align: -2px; margin-right: 6px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-[#1b365d] text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">Електронний журнал обліку спецодягу</h1>
+        <p class="text-xs text-slate-300">Адаптація персоналу • Дозвіл на заміну • Комірник (видача / здача) • Зношуваність • Довідники</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="connStatus" class="text-xs px-3 py-1 rounded-full bg-slate-800 text-amber-300 border border-slate-600">
+          Очікування підключення
+        </span>
+        <button id="btnSyncAll" onclick="syncAll(this)" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#2b5b84] hover:bg-blue-700 transition">
+          Оновити дані
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 flex flex-wrap gap-2 py-2.5">
+      <button onclick="switchTab('adaptation')" id="tab-adaptation" class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium border border-slate-200 transition">
+        1. Адаптація (Новий працівник)
+      </button>
+      <button onclick="switchTab('replacement')" id="tab-replacement" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-slate-200 text-slate-700 hover:bg-slate-50 transition">
+        2. Адаптація(дозвіл на заміну)
+      </button>
+      <button onclick="switchTab('warehouse')" id="tab-warehouse" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-slate-200 text-slate-700 hover:bg-slate-50 transition">
+        3. Комірник (Видача / Здача)
+      </button>
+      <button onclick="switchTab('reports')" id="tab-reports" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-slate-200 text-slate-700 hover:bg-slate-50 transition">
+        4. Звіти та зношуваність
+      </button>
+      <button onclick="switchTab('settings')" id="tab-settings" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-slate-200 text-slate-700 hover:bg-slate-50 transition">
+        5. Налаштування та довідники
+      </button>
+    </div>
+  </nav>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-md px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white bg-slate-900"></div>
+
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1">
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: ADAPTATION -->
+    <!-- =================================================================== -->
+    <section id="sec-adaptation" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+          <h2 class="text-lg font-bold text-[#1b365d] mb-1">Додавання нового працівника</h2>
+          <p class="text-xs text-slate-500 mb-5">Заповніть картку працівника. При дозволі «ТАК» повідомлення автоматично піде у робочу групу Telegram.</p>
+
+          <form id="adaptationForm" onsubmit="submitAdaptation(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ПІП працівника *</label>
+              <input type="text" id="adpFullName" required placeholder="Прізвище Ім'я По батькові"
+                     oninput="updateTgPreview()"
+                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1b365d]" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Посада *</label>
+              <select id="adpPosition" required onchange="updateTgPreview()"
+                      class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1b365d]">
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Підрозділ *</label>
+              <select id="adpDepartment" required onchange="updateTgPreview()"
+                      class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1b365d]">
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Аутсорсинг (якщо не штат)</label>
+              <select id="adpOutsourcing" onchange="updateTgPreview()"
+                      class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1b365d]">
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Колір одягу *</label>
+              <select id="adpColor" required onchange="updateTgPreview()"
+                      class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1b365d]">
+              </select>
+            </div>
+
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Дозвіл на видачу спецодягу *</label>
+              <select id="adpAllowed" onchange="updateTgPreview()"
+                      class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1b365d]">
+                <option value="ТАК">ТАК — дозволити видачу та надіслати в Telegram</option>
+                <option value="НІ">НІ — зберегти в базу без сповіщення</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-2 bg-slate-50 border border-slate-200 rounded-lg p-3">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase mb-1">Попередній перегляд повідомлення Telegram:</div>
+              <div id="tgPreview" class="text-sm text-slate-800 font-medium whitespace-pre-line"></div>
+            </div>
+
+            <div class="md:col-span-2 flex flex-wrap gap-3 pt-2">
+              <button type="submit" id="btnSubmitAdp" class="px-5 py-2.5 rounded-lg bg-[#1b365d] hover:bg-blue-900 text-white text-sm font-semibold shadow-sm transition">
+                Зберегти та надіслати в Telegram
+              </button>
+              <button type="button" onclick="resetAdaptationForm()" class="px-4 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium transition">
+                Очистити
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Staff Quick Search & Recent -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col">
+          <h3 class="text-base font-bold text-[#1b365d] mb-2">Персонал у базі</h3>
+          <input type="text" id="staffSearchInp" oninput="renderRecentStaff()"
+                 placeholder="Пошук за ПІП або посадою..."
+                 class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs mb-3 focus:outline-none focus:ring-2 focus:ring-[#1b365d]" />
+          <div id="recentStaffList" class="space-y-2 overflow-y-auto max-h-[430px] pr-1 text-xs">
+            <p class="text-slate-400">Немає завантажених даних</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: REPLACEMENT PERMISSION (WITH ON-HAND BASKET & WEAR %)        -->
+    <!-- =================================================================== -->
+    <section id="sec-replacement" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left: Replacement Form -->
+        <div class="lg:col-span-6 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+          <h2 class="text-lg font-bold text-[#1b365d] mb-1">Дозвіл на заміну одягу</h2>
+          <p class="text-xs text-slate-500 mb-5">Оберіть працівника з бази та відмітьте в кошику праворуч, чи дозволяється заміна всього одягу або окремих позицій.</p>
+
+          <form id="replacementForm" onsubmit="submitReplacement(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2 relative">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Працівник з бази (ПІП) *</label>
+              <input type="text" id="repStaffInput" autocomplete="off" required
+                     placeholder="Почніть вводити ПІП або посаду..."
+                     onfocus="openStaffAutocomplete('rep')"
+                     oninput="onStaffAutocompleteInput('rep')"
+                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1b365d]" />
+              <input type="hidden" id="repStaffSelect" />
+              <div id="repStaffDropdown" class="ac-panel hidden"></div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Посада</label>
+              <input type="text" id="repPosition" readonly
+                     class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Підрозділ</label>
+              <input type="text" id="repDepartment" readonly
+                     class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Колір одягу</label>
+              <select id="repColor" onchange="updateReplacementPreview()"
+                      class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1b365d]">
+                <option value="білий">білий</option>
+                <option value="сірий">сірий</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Дозвіл на заміну *</label>
+              <select id="repAllowed" onchange="updateReplacementPreview()"
+                      class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1b365d]">
+                <option value="ТАК">ТАК — дозволити та надіслати в Telegram</option>
+                <option value="НІ">НІ — зафіксувати без сповіщення</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Причина заміни (для журналу та Telegram)</label>
+              <input type="text" id="repReason" oninput="updateReplacementPreview()"
+                     placeholder="Наприклад: Аудит, зношування, пошкодження"
+                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1b365d]" />
+            </div>
+
+            <div class="md:col-span-2 bg-slate-50 border border-slate-200 rounded-lg p-3">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase mb-1">Попередній перегляд повідомлення Telegram:</div>
+              <div id="repTgPreview" class="text-sm text-slate-800 font-medium whitespace-pre-line"></div>
+            </div>
+
+            <div class="md:col-span-2 flex gap-3 pt-2">
+              <button type="submit" id="btnSubmitRep" class="px-5 py-2.5 rounded-lg bg-[#1b365d] hover:bg-blue-900 text-white text-sm font-semibold shadow-sm transition">
+                Підтвердити заміну та надіслати
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Right: Replacement Basket (Одяг на руках, стан, % використання) -->
+        <div class="lg:col-span-6 bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div>
+              <h3 class="text-lg font-bold text-[#1b365d]">Кошик одягу на руках (вибір для заміни)</h3>
+              <p class="text-xs text-slate-500">По замовчуванню відмічений весь одяг на руках. Зніміть галочки, якщо міняєте лише окремі позиції.</p>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button type="button" onclick="toggleAllReplacementItems(true)" class="px-2.5 py-1 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700">
+                Обрати все
+              </button>
+              <button type="button" onclick="toggleAllReplacementItems(false)" class="px-2.5 py-1 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700">
+                Зняти все
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-3 text-[11px] mb-3 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <span class="font-semibold text-slate-600">Індикація зносу (% від норми):</span>
+            <span class="text-red-600 font-bold">● ≤ 50% (рання заміна)</span>
+            <span class="text-orange-500 font-bold">● 51% – 90% (помірний знос)</span>
+            <span class="text-emerald-600 font-bold">● &gt; 90% (норма відпрацьована)</span>
+          </div>
+
+          <div class="border border-slate-200 rounded-lg overflow-x-auto flex-1">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-[#1b365d] text-white">
+                <tr>
+                  <th class="px-2.5 py-2 text-center w-9">Заміна</th>
+                  <th class="px-3 py-2">Назва одягу / Колір</th>
+                  <th class="px-2.5 py-2 text-center">Стан</th>
+                  <th class="px-2.5 py-2 text-center">На руках</th>
+                  <th class="px-2.5 py-2 text-center">Строк</th>
+                  <th class="px-3 py-2 text-right">Використано</th>
+                </tr>
+              </thead>
+              <tbody id="repOnHandBody" class="divide-y divide-slate-200">
+                <tr><td colspan="6" class="px-3 py-8 text-center text-slate-400">Оберіть працівника ліворуч, щоб побачити залишки на руках</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div id="repBasketSummary" class="mt-3 text-xs text-slate-600 font-medium"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: WAREHOUSE (ISSUE & BATCH RETURN)                             -->
+    <!-- =================================================================== -->
+    <section id="sec-warehouse" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left: Issue Form -->
+        <div class="lg:col-span-6 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+          <h2 class="text-lg font-bold text-[#1b365d] mb-1">Видача спецодягу</h2>
+          <p class="text-xs text-slate-500 mb-4">Оберіть комірника, працівника, стан одягу (Новий або Б/В) та номенклатури для видачі.</p>
+
+          <div class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Комірник (хто видає) *</label>
+                <select id="whStorekeeperSel" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Дата та час видачі (авто)</label>
+                <input type="text" id="whIssueDateDisplay" readonly title="Фіксується автоматично за системним часом під час запису"
+                       class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 cursor-default" />
+              </div>
+            </div>
+
+            <div class="relative">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Працівник (ПІП) *</label>
+              <input type="text" id="whEmpInput" autocomplete="off"
+                     placeholder="Введіть перші літери прізвища..."
+                     onfocus="openStaffAutocomplete('wh')"
+                     oninput="onStaffAutocompleteInput('wh')"
+                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1b365d]" />
+              <input type="hidden" id="whEmpSelect" />
+              <div id="whEmpDropdown" class="ac-panel hidden"></div>
+              <div id="whEmpMeta" class="text-xs text-slate-600 mt-1"></div>
+            </div>
+
+            <!-- Add Item Box -->
+            <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200 space-y-2.5">
+              <div class="text-xs font-bold text-slate-700">Підбір одягу з каталогу або за параметрами:</div>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <div class="sm:col-span-6">
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Номенклатура (Catalog)</label>
+                  <select id="catalogQuickSel" onchange="onCatalogQuickSelect()" class="w-full rounded border border-slate-300 px-2 py-1.5 text-xs bg-white">
+                    <option value="">-- Обрати з каталогу або вказати вручну --</option>
+                  </select>
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Стан одягу *</label>
+                  <select id="itemConditionSel" class="w-full rounded border border-slate-300 px-2 py-1.5 text-xs bg-white font-semibold text-slate-800">
+                    <option value="Новий" selected>Новий</option>
+                    <option value="Б/В">Б/В</option>
+                  </select>
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Кількість (шт.)</label>
+                  <input type="number" id="itemQtyInp" value="1" min="1" max="20" class="w-full rounded border border-slate-300 px-2 py-1.5 text-xs" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Тип одягу</label>
+                  <select id="itemTypeSel" class="w-full rounded border border-slate-300 px-2 py-1.5 text-xs bg-white"></select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Колір</label>
+                  <select id="itemColorSel" class="w-full rounded border border-slate-300 px-2 py-1.5 text-xs bg-white"></select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Сезон</label>
+                  <select id="itemSeasonSel" class="w-full rounded border border-slate-300 px-2 py-1.5 text-xs bg-white"></select>
+                </div>
+              </div>
+
+              <button type="button" onclick="addIssueBasketItem()" class="w-full py-2 rounded-lg bg-[#2b5b84] hover:bg-blue-800 text-white text-xs font-semibold transition">
+                + Додати позицію до видачі
+              </button>
+            </div>
+
+            <!-- Issue Basket Table -->
+            <div class="border border-slate-200 rounded-lg overflow-hidden">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 text-slate-700 font-semibold">
+                  <tr>
+                    <th class="px-3 py-2">Назва / Тип</th>
+                    <th class="px-3 py-2">Колір / Сезон</th>
+                    <th class="px-3 py-2 text-center">Стан</th>
+                    <th class="px-3 py-2 text-center">Норма</th>
+                    <th class="px-3 py-2 text-center">К-сть</th>
+                    <th class="px-3 py-2 text-right">Дія</th>
+                  </tr>
+                </thead>
+                <tbody id="issueBasketBody" class="divide-y divide-slate-200">
+                  <tr><td colspan="6" class="px-3 py-4 text-center text-slate-400">Список видачі порожній</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Примітка</label>
+              <input type="text" id="whNotes" placeholder="Наприклад: розмір одягу/взуття (необов'язково)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+
+            <button type="button" id="btnSubmitIssue" onclick="submitIssueClothing(this)" class="w-full py-2.5 rounded-lg bg-[#1b365d] hover:bg-blue-900 text-white text-sm font-semibold shadow-sm transition">
+              Зафіксувати видачу спецодягу
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Employee Card & Batch Return List -->
+        <div class="lg:col-span-6 bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col">
+          <h2 class="text-lg font-bold text-[#1b365d] mb-1">Картка працівника та здача одягу</h2>
+          <p class="text-xs text-slate-500 mb-4">Додайте речі в список здачі нижче та підтвердіть однією кнопкою.</p>
+
+          <div class="space-y-3 mb-4">
+            <div class="relative">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Працівник для картки (ПІП)</label>
+              <input type="text" id="cardEmpInput" autocomplete="off"
+                     placeholder="Введіть прізвище..."
+                     onfocus="openStaffAutocomplete('card')"
+                     oninput="onStaffAutocompleteInput('card')"
+                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1b365d]" />
+              <input type="hidden" id="cardEmpSelect" />
+              <div id="cardEmpDropdown" class="ac-panel hidden"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Дата та час повернення (авто)</label>
+                <input type="text" id="whReturnDateDisplay" readonly title="Фіксується автоматично за системним часом під час запису"
+                       class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 cursor-default" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Комірник (хто прийняв)</label>
+                <select id="whAcceptStorekeeperSel" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+              </div>
+            </div>
+          </div>
+
+          <div id="employeeCardSummary" class="hidden mb-3 p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs text-slate-700"></div>
+
+          <!-- Employee Items On Hand -->
+          <div class="border border-slate-200 rounded-lg overflow-x-auto mb-4">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-[#1b365d] text-white">
+                <tr>
+                  <th class="px-3 py-2">Номенклатура</th>
+                  <th class="px-2.5 py-2">Стан</th>
+                  <th class="px-3 py-2">Видано</th>
+                  <th class="px-2.5 py-2 text-center">На руках</th>
+                  <th class="px-2.5 py-2 text-center">Знос (міс.)</th>
+                  <th class="px-3 py-2 text-right">Дія</th>
+                </tr>
+              </thead>
+              <tbody id="employeeCardBody" class="divide-y divide-slate-200">
+                <tr><td colspan="6" class="px-3 py-5 text-center text-slate-400">Оберіть працівника зі списку вище</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Return Basket (Список здачі) -->
+          <div class="bg-emerald-50/70 border border-emerald-200 rounded-lg p-3.5 space-y-3 mt-auto">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-900">Список здачі спецодягу:</span>
+              <span id="returnBasketCount" class="text-[11px] font-semibold text-emerald-700">0 поз.</span>
+            </div>
+
+            <div class="bg-white border border-emerald-200 rounded-lg overflow-hidden">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-emerald-100/80 text-emerald-950 font-semibold">
+                  <tr>
+                    <th class="px-2.5 py-1.5">Назва / Тип</th>
+                    <th class="px-2.5 py-1.5">Стан / Колір</th>
+                    <th class="px-2.5 py-1.5 text-center">К-сть здачі</th>
+                    <th class="px-2.5 py-1.5 text-right">Дія</th>
+                  </tr>
+                </thead>
+                <tbody id="returnBasketBody" class="divide-y divide-slate-200">
+                  <tr><td colspan="4" class="px-3 py-3 text-center text-slate-400">Натисніть «+ До здачі» навпроти позицій вище</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div>
+              <input type="text" id="whReturnNotes" placeholder="Примітка до здачі (необов'язково)" class="w-full rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs" />
+            </div>
+
+            <button type="button" id="btnSubmitReturn" onclick="submitReturnBatch(this)" class="w-full py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-sm transition">
+              Зафіксувати здачу спецодягу
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: REPORTS & WEAR TRACKING                                      -->
+    <!-- =================================================================== -->
+    <section id="sec-reports" class="hidden space-y-6">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500">Всього працівників</div>
+          <div id="kpiStaff" class="text-2xl font-bold text-[#1b365d] mt-1">0</div>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500">Одиниць на руках</div>
+          <div id="kpiActiveItems" class="text-2xl font-bold text-blue-700 mt-1">0</div>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500">Наближається знос (&gt;80%)</div>
+          <div id="kpiSoonWear" class="text-2xl font-bold text-amber-600 mt-1">0</div>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500">Прострочено термін</div>
+          <div id="kpiOverdue" class="text-2xl font-bold text-red-600 mt-1">0</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-[#1b365d]">Звіт руху та зношуваності спецодягу</h2>
+            <p class="text-xs text-slate-500">Відображає стан одягу (Новий / Б/В), українську дату та час (дд.мм.рррр гг:хв) і розрахунок зносу.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="repFilterName" oninput="renderReports()" placeholder="Фільтр по ПІП..." class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" />
+            <select id="repFilterCondition" onchange="renderReports()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white">
+              <option value="ALL">Стан: Усі</option>
+              <option value="Новий">Новий</option>
+              <option value="Б/В">Б/В</option>
+            </select>
+            <select id="repFilterStatus" onchange="renderReports()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white">
+              <option value="ALL">Усі статуси</option>
+              <option value="На руках">На руках</option>
+              <option value="На руках(довше норми)">На руках(довше норми)</option>
+              <option value="Здано">Здано</option>
+              <option value="Здано(раніше норми)">Здано(раніше норми)</option>
+            </select>
+            <button onclick="exportReportsCsv()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">
+              Експорт CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-700 font-semibold">
+              <tr>
+                <th class="px-3 py-2.5">ПІП</th>
+                <th class="px-3 py-2.5">Посада</th>
+                <th class="px-3 py-2.5">Одяг</th>
+                <th class="px-3 py-2.5">Колір / Сезон</th>
+                <th class="px-2.5 py-2.5 text-center">Стан</th>
+                <th class="px-2.5 py-2.5 text-center">Видано</th>
+                <th class="px-2.5 py-2.5 text-center">На руках</th>
+                <th class="px-3 py-2.5">Дата та час видачі</th>
+                <th class="px-3 py-2.5">Дата та час повернення</th>
+                <th class="px-2.5 py-2.5 text-center">Норма / Факт (міс.)</th>
+                <th class="px-3 py-2.5">Статус</th>
+              </tr>
+            </thead>
+            <tbody id="reportsTableBody" class="divide-y divide-slate-200">
+              <tr><td colspan="11" class="px-3 py-6 text-center text-slate-400">Дані ще не завантажені</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 5: SETTINGS & LISTS                                             -->
+    <!-- =================================================================== -->
+    <section id="sec-settings" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
+          <h2 class="text-lg font-bold text-[#1b365d]">Підключення до Google Apps Script</h2>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Web App URL (Apps Script)</label>
+            <input type="url" id="cfgScriptUrl" placeholder="https://script.google.com/macros/s/.../exec"
+                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">API Secret Key</label>
+            <input type="text" id="cfgApiSecret" placeholder="PPE_2026_SECRET_KEY"
+                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+          </div>
+          <button id="btnSaveLocalConn" onclick="saveLocalConnection(this)" class="px-4 py-2 rounded-lg bg-[#1b365d] hover:bg-blue-900 text-white text-xs font-semibold">
+            Зберегти підключення та оновити дані
+          </button>
+
+          <hr class="border-slate-200" />
+
+          <h3 class="text-base font-bold text-[#1b365d]">Налаштування Telegram-бота (лист Settings)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Токен бота <span id="tgTokenHint" class="text-slate-400 font-normal"></span></label>
+              <input type="password" id="cfgTgToken" placeholder="Залиште порожнім, щоб не змінювати"
+                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ІД групи (Chat ID)</label>
+              <input type="text" id="cfgTgChatId" placeholder="-1001234567890"
+                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Сповіщення увімкнено</label>
+              <select id="cfgTgEnabled" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white">
+                <option value="Так">Так</option>
+                <option value="Ні">Ні</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Шаблон повідомлення (новий працівник)</label>
+              <textarea id="cfgMsgTemplate" rows="3"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">Прошу вдягти нового працівника:
+👨‍💼: {ПІП}, {Посада}, {Аутсорсинг}.
+🧥: {Колір}.</textarea>
+            </div>
+          </div>
+
+          <button id="btnSaveRemoteSettings" onclick="saveRemoteSettings(this)" class="px-4 py-2 rounded-lg bg-[#2b5b84] hover:bg-blue-800 text-white text-xs font-semibold">
+            Зберегти налаштування Telegram у таблицю
+          </button>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-5">
+          <div>
+            <h2 class="text-lg font-bold text-[#1b365d] mb-2">Доповнення довідників (лист Lists)</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select id="listTargetCol" class="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white">
+                <option value="Посада">Посада</option>
+                <option value="Підрозділ">Підрозділ</option>
+                <option value="Аутсорсинг">Аутсорсинг</option>
+                <option value="Комірник спецодягу">Комірник спецодягу</option>
+                <option value="Типи одягу">Типи одягу</option>
+                <option value="Колір">Колір</option>
+                <option value="Сезон">Сезон</option>
+              </select>
+              <input type="text" id="listNewVal" placeholder="Нове значення..." class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+              <button id="btnAddListEntry" onclick="addListEntry(this)" class="rounded-lg bg-[#1b365d] hover:bg-blue-900 text-white text-xs font-semibold py-2">
+                + Додати у довідник
+              </button>
+            </div>
+          </div>
+
+          <hr class="border-slate-200" />
+
+          <div>
+            <h3 class="text-base font-bold text-[#1b365d] mb-2">Додати номенклатуру в Catalog</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-2">
+              <input type="text" id="catName" placeholder="Назва (напр. Куртка біла)" class="col-span-2 rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+              <select id="catType" class="rounded-lg border border-slate-300 px-2 py-2 text-xs bg-white"></select>
+              <select id="catColor" class="rounded-lg border border-slate-300 px-2 py-2 text-xs bg-white"></select>
+              <select id="catSeason" class="rounded-lg border border-slate-300 px-2 py-2 text-xs bg-white"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" id="catWearMonths" value="12" min="1" max="60" placeholder="Термін (міс.)" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+              <button id="btnAddCatalogEntry" onclick="addCatalogEntry(this)" class="rounded-lg bg-[#2b5b84] hover:bg-blue-800 text-white text-xs font-semibold py-2">
+                + Додати в Catalog
+              </button>
+            </div>
+          </div>
+
+          <div class="max-h-56 overflow-y-auto border border-slate-200 rounded-lg">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-100 text-slate-700 font-semibold sticky top-0">
+                <tr>
+                  <th class="px-2.5 py-1.5">Код</th>
+                  <th class="px-2.5 py-1.5">Назва</th>
+                  <th class="px-2.5 py-1.5">Тип</th>
+                  <th class="px-2.5 py-1.5">Колір/Сезон</th>
+                  <th class="px-2.5 py-1.5 text-center">Міс.</th>
+                </tr>
+              </thead>
+              <tbody id="catalogTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzg4W951yO1l8v2J6G450Y0q7E_A6pA1n_L2E16wG7mP599F8-N80L_Z5A/exec';
+    const DEFAULT_API_SECRET = 'PPE_2026_SECRET_KEY';
+
+    let APP_STATE = {
+      staff: [],
+      catalog: [],
+      movements: [],
+      lists: {
+        types: ['штани', 'куртка', 'жилет', 'чоботи', 'черевики', 'шапка'],
+        colors: ['білий', 'сірий', 'без кольору'],
+        seasons: ['літній', 'зимовий', 'всі'],
+        departments: ['СГП', 'СТМЦ'],
+        positions: [],
+        outsourcing: [],
+        storekeepers: []
+      },
+      settings: {}
+    };
+
+    let issueBasket = [];
+    let returnBasket = [];
+    let replacementBasket = []; // [{ moveId, name, color, season, condition, onHand, monthsFact, normMonths, wearPercent, checked }]
+
+    // =========================================================================
+    // UKRAINIAN DATE & TIME HELPERS (dd.MM.yyyy HH:mm)
+    // =========================================================================
+    function getSystemDateTimeUaNow() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+
+    function updateAutoClocks() {
+      const nowStr = getSystemDateTimeUaNow();
+      const issueEl = document.getElementById('whIssueDateDisplay');
+      const retEl = document.getElementById('whReturnDateDisplay');
+      if (issueEl) issueEl.value = nowStr;
+      if (retEl) retEl.value = nowStr;
+    }
+
+    function parseUaDateTime(str) {
+      const s = String(str || '').trim();
+      if (!s) return null;
+      // dd.MM.yyyy HH:mm(:ss)
+      let m = s.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{2}):(\d{2}))?/);
+      if (m) {
+        return new Date(
+          Number(m[3]),
+          Number(m[2]) - 1,
+          Number(m[1]),
+          m[4] ? Number(m[4]) : 0,
+          m[5] ? Number(m[5]) : 0
+        );
+      }
+      // yyyy-MM-dd(THH:mm)
+      m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2}))?/);
+      if (m) {
+        return new Date(
+          Number(m[1]),
+          Number(m[2]) - 1,
+          Number(m[3]),
+          m[4] ? Number(m[4]) : 0,
+          m[5] ? Number(m[5]) : 0
+        );
+      }
+      const d = new Date(s);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function formatUaDateTimeDisplay(str) {
+      const s = String(str || '').trim();
+      if (!s) return '';
+      let m = s.match(/^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/);
+      if (m) return `${m[1]}.${m[2]}.${m[3]} ${m[4]}:${m[5]}`;
+      m = s.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+      if (m) return `${m[1]}.${m[2]}.${m[3]} 00:00`;
+      m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})/);
+      if (m) return `${m[3]}.${m[2]}.${m[1]} ${m[4]}:${m[5]}`;
+      m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (m) return `${m[3]}.${m[2]}.${m[1]} 00:00`;
+      return s;
+    }
+
+    // =========================================================================
+    // VISUAL CLICK FEEDBACK HELPER
+    // =========================================================================
+    async function runWithButtonFeedback(btnOrId, loadingLabel, asyncFn) {
+      const btn = typeof btnOrId === 'string' ? document.getElementById(btnOrId) : btnOrId;
+      if (btn && btn.dataset.busy === '1') return;
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.dataset.busy = '1';
+        btn.disabled = true;
+        btn.innerHTML = `<span class="btn-spinner"></span>${esc(loadingLabel)}`;
+      }
+      try {
+        return await asyncFn();
+      } finally {
+        if (btn) {
+          btn.dataset.busy = '0';
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
+      }
+    }
+
+    // =========================================================================
+    // INIT & TABS
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!localStorage.getItem('ppe_script_url') && DEFAULT_SCRIPT_URL) {
+        localStorage.setItem('ppe_script_url', DEFAULT_SCRIPT_URL);
+      }
+      if (!localStorage.getItem('ppe_api_secret') && DEFAULT_API_SECRET) {
+        localStorage.setItem('ppe_api_secret', DEFAULT_API_SECRET);
+      }
+
+      document.getElementById('cfgScriptUrl').value = localStorage.getItem('ppe_script_url') || '';
+      document.getElementById('cfgApiSecret').value = localStorage.getItem('ppe_api_secret') || '';
+
+      updateAutoClocks();
+      setInterval(updateAutoClocks, 1000);
+
+      renderAll();
+      if (localStorage.getItem('ppe_script_url')) {
+        syncAll();
+      }
+    });
+
+    function switchTab(tabName) {
+      ['adaptation', 'replacement', 'warehouse', 'reports', 'settings'].forEach(name => {
+        document.getElementById('sec-' + name).classList.toggle('hidden', name !== tabName);
+        const btn = document.getElementById('tab-' + name);
+        btn.classList.toggle('active', name === tabName);
+        btn.classList.toggle('text-slate-700', name !== tabName);
+      });
+    }
+
+    function showToast(msg, type = 'ok') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white ' +
+        (type === 'err' ? 'bg-red-700' : type === 'warn' ? 'bg-amber-600' : 'bg-slate-900');
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 4800);
+    }
+
+    // =========================================================================
+    // API LAYER
+    // =========================================================================
+    function getConfig() {
+      return {
+        url: (localStorage.getItem('ppe_script_url') || '').trim(),
+        secret: (localStorage.getItem('ppe_api_secret') || '').trim()
+      };
+    }
+
+    async function syncAll(btnEl) {
+      const { url, secret } = getConfig();
+      if (!url) {
+        showToast('Спочатку збережіть URL Apps Script у вкладці 5', 'warn');
+        return;
+      }
+      return runWithButtonFeedback(btnEl || 'btnSyncAll', 'Оновлення...', async () => {
+        setConnBadge('Синхронізація...', 'amber');
+        try {
+          const res = await fetch(`${url}?action=getAll&secret=${encodeURIComponent(secret)}`);
+          const json = await res.json();
+          if (!json.ok) throw new Error(json.error || 'Помилка завантаження');
+          APP_STATE = json.data;
+          renderAll();
+          setConnBadge('Підключено • ' + new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }), 'green');
+        } catch (err) {
+          setConnBadge('Помилка з\'єднання', 'red');
+          showToast('Помилка: ' + err.message, 'err');
+        }
+      });
+    }
+
+    async function postAction(action, payloadObj) {
+      const { url, secret } = getConfig();
+      if (!url) {
+        showToast('Вкажіть URL Apps Script у налаштуваннях', 'warn');
+        throw new Error('No URL');
+      }
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, secret, ...payloadObj })
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Помилка запиту');
+      if (json.data) {
+        APP_STATE = json.data;
+        renderAll();
+      }
+      return json.result;
+    }
+
+    function setConnBadge(text, color) {
+      const el = document.getElementById('connStatus');
+      el.textContent = text;
+      el.className = 'text-xs px-3 py-1 rounded-full border ' + (
+        color === 'green' ? 'bg-emerald-950 text-emerald-300 border-emerald-700' :
+        color === 'red' ? 'bg-red-950 text-red-300 border-red-700' :
+        'bg-slate-800 text-amber-300 border-slate-600'
+      );
+    }
+
+    function renderAll() {
+      populateDropdowns();
+      renderRecentStaff();
+      populateReplacementSelect();
+      filterIssueEmployees();
+      filterCardEmployees();
+      renderEmployeeCard();
+      renderReturnBasket();
+      renderReports();
+      renderCatalogTable();
+      fillSettingsInputs();
+    }
+
+    function populateDropdowns() {
+      const L = APP_STATE.lists || {};
+      const types = L.types || [];
+      const colors = L.colors || [];
+      const seasons = L.seasons || [];
+      const depts = L.departments || [];
+      const positions = L.positions || [];
+      const outsourcing = L.outsourcing || [];
+      const storekeepers = L.storekeepers || [];
+
+      fillSelect('adpPosition', positions);
+      fillSelect('adpDepartment', depts);
+      fillSelect('adpOutsourcing', outsourcing, 'Штат (без аутсорсингу)');
+      fillSelect('adpColor', colors.filter(c => c !== 'без кольору'));
+
+      fillSelect('whStorekeeperSel', storekeepers);
+      fillSelect('whAcceptStorekeeperSel', storekeepers);
+
+      fillSelect('itemTypeSel', types);
+      fillSelect('itemColorSel', colors);
+      fillSelect('itemSeasonSel', seasons);
+
+      fillSelect('catType', types);
+      fillSelect('catColor', colors);
+      fillSelect('catSeason', seasons);
+
+      const catSel = document.getElementById('catalogQuickSel');
+      const prevCat = catSel.value;
+      catSel.innerHTML = '<option value="">-- Обрати з каталогу або вказати вручну --</option>' +
+        (APP_STATE.catalog || []).map(c =>
+          `<option value="${esc(c.code)}">${esc(c.code)} — ${esc(c.name)} (${esc(c.wearMonths)} міс.)</option>`
+        ).join('');
+      if (prevCat) catSel.value = prevCat;
+
+      updateTgPreview();
+    }
+
+    function fillSelect(id, items, emptyLabel) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const prev = el.value;
+      let html = emptyLabel ? `<option value="">${esc(emptyLabel)}</option>` : '';
+      html += (items || []).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+      el.innerHTML = html;
+      if (prev && Array.from(el.options).some(o => o.value === prev)) {
+        el.value = prev;
+      }
+    }
+
+    // =========================================================================
+    // TAB 1 & TAB 2: ADAPTATION & REPLACEMENT (WITH ON-HAND BASKET & WEAR %)
+    // =========================================================================
+    function capitalizeFirstClient(str) {
+      const s = String(str || '').trim();
+      if (!s) return '';
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+
+    function formatEmploymentTypeClient(outsourcing) {
+      const out = String(outsourcing || '').trim();
+      if (!out || out.toLowerCase() === 'штат') return 'Штат';
+      return 'Аутсорсинг ' + out;
+    }
+
+    function updateTgPreview() {
+      const fn = document.getElementById('adpFullName').value.trim() || '...';
+      const pos = document.getElementById('adpPosition').value || '...';
+      const dept = document.getElementById('adpDepartment').value || '...';
+      const outRaw = document.getElementById('adpOutsourcing').value;
+      const empType = formatEmploymentTypeClient(outRaw);
+      const col = capitalizeFirstClient(document.getElementById('adpColor').value) || '...';
+      const allowed = document.getElementById('adpAllowed').value;
+      const box = document.getElementById('tgPreview');
+
+      if (allowed !== 'ТАК') {
+        box.textContent = 'Дозвіл = НІ (повідомлення в Telegram не відправлятиметься)';
+        return;
+      }
+      const defaultTpl = 'Прошу вдягти нового працівника:\n👨‍💼: {ПІП}, {Посада}, {Аутсорсинг}.\n🧥: {Колір}.';
+      const rawTpl = (APP_STATE.settings && APP_STATE.settings.template) || '';
+      const tpl = (!rawTpl || rawTpl.startsWith('Прошу вдягти нового працівника: {ПІП} |'))
+        ? defaultTpl
+        : rawTpl.replace(/\\n/g, '\n');
+
+      box.textContent = tpl
+        .replace(/\{ПІП\}|\{FullName\}/g, fn)
+        .replace(/\{Посада\}|\{Position\}/g, pos)
+        .replace(/\{Підрозділ\}|\{Department\}/g, dept)
+        .replace(/\{Аутсорсинг\}|\{Outsourcing\}/g, empType)
+        .replace(/\{Колір\}|\{Color\}/g, col);
+    }
+
+    function normalizeNameClient(v) {
+      return String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    }
+
+    function findExistingStaffByName(fullName) {
+      const norm = normalizeNameClient(fullName);
+      if (!norm) return null;
+      return (APP_STATE.staff || []).find(s => normalizeNameClient(s.fullName) === norm) || null;
+    }
+
+    const AC_CONFIG = {
+      rep: { inputId: 'repStaffInput', hiddenId: 'repStaffSelect', dropId: 'repStaffDropdown', onlyAllowed: false, onSelect: () => onReplacementStaffChange(true) },
+      wh: { inputId: 'whEmpInput', hiddenId: 'whEmpSelect', dropId: 'whEmpDropdown', onlyAllowed: false, onSelect: () => onSelectEmployeeForIssue() },
+      card: { inputId: 'cardEmpInput', hiddenId: 'cardEmpSelect', dropId: 'cardEmpDropdown', onlyAllowed: false, onSelect: () => onSelectEmployeeForCard() }
+    };
+
+    document.addEventListener('click', (e) => {
+      Object.values(AC_CONFIG).forEach(cfg => {
+        const inp = document.getElementById(cfg.inputId);
+        const drop = document.getElementById(cfg.dropId);
+        if (inp && drop && !inp.contains(e.target) && !drop.contains(e.target)) {
+          drop.classList.add('hidden');
+        }
+      });
+    });
+
+    function openStaffAutocomplete(key) {
+      renderStaffAutocomplete(key);
+    }
+
+    function onStaffAutocompleteInput(key) {
+      const cfg = AC_CONFIG[key];
+      if (!cfg) return;
+      document.getElementById(cfg.hiddenId).value = '';
+      if (key === 'rep') onReplacementStaffChange(true);
+      if (key === 'wh') onSelectEmployeeForIssue();
+      if (key === 'card') onSelectEmployeeForCard();
+      renderStaffAutocomplete(key);
+    }
+
+    function renderStaffAutocomplete(key) {
+      const cfg = AC_CONFIG[key];
+      if (!cfg) return;
+      const inp = document.getElementById(cfg.inputId);
+      const drop = document.getElementById(cfg.dropId);
+      if (!inp || !drop) return;
+      const q = (inp.value || '').trim().toLowerCase();
+      const base = (APP_STATE.staff || []).filter(s => !cfg.onlyAllowed || String(s.allowed || '').toUpperCase() === 'ТАК');
+      const matches = base.filter(s =>
+        !q ||
+        (s.fullName || '').toLowerCase().includes(q) ||
+        (s.position || '').toLowerCase().includes(q) ||
+        (s.empId || '').toLowerCase().includes(q)
+      ).slice(0, 30);
+
+      if (!matches.length) {
+        drop.innerHTML = '<div class="px-3 py-2.5 text-xs text-slate-400">Нічого не знайдено</div>';
+        drop.classList.remove('hidden');
+        return;
+      }
+
+      drop.innerHTML = matches.map(s => {
+        const isAllowed = String(s.allowed || '').trim().toUpperCase() === 'ТАК';
+        const allowedBadge = key === 'wh'
+          ? `<div class="text-xs whitespace-nowrap ml-2 shrink-0 font-semibold text-slate-700">Дозвіл: <span class="${isAllowed ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}">${isAllowed ? 'Так' : 'Ні'}</span></div>`
+          : '';
+        return `
+        <div class="ac-item flex items-center justify-between gap-2" onmousedown="selectStaffAutocomplete('${key}', '${esc(s.empId)}')">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-900 truncate">${esc(s.fullName)} <span class="text-slate-400 font-normal">(${esc(s.empId)})</span></div>
+            <div class="text-[11px] text-slate-600 truncate">${esc(s.position || '')} • ${esc(s.department || '')}${s.color ? ' • ' + esc(s.color) : ''}</div>
+          </div>
+          ${allowedBadge}
+        </div>
+      `;
+      }).join('');
+      drop.classList.remove('hidden');
+    }
+
+    function selectStaffAutocomplete(key, empId) {
+      const cfg = AC_CONFIG[key];
+      if (!cfg) return;
+      const emp = (APP_STATE.staff || []).find(s => String(s.empId) === String(empId));
+      if (!emp) return;
+      document.getElementById(cfg.inputId).value = emp.fullName;
+      document.getElementById(cfg.hiddenId).value = emp.empId;
+      document.getElementById(cfg.dropId).classList.add('hidden');
+      if (cfg.onSelect) cfg.onSelect();
+    }
+
+    function populateReplacementSelect() {
+      const hid = document.getElementById('repStaffSelect');
+      if (hid && hid.value) {
+        const emp = (APP_STATE.staff || []).find(s => String(s.empId) === String(hid.value));
+        if (emp) document.getElementById('repStaffInput').value = emp.fullName;
+      }
+      onReplacementStaffChange(false);
+    }
+
+    function onReplacementStaffChange(resetSelection = true) {
+      const hid = document.getElementById('repStaffSelect');
+      if (!hid) return;
+      const emp = (APP_STATE.staff || []).find(s => String(s.empId) === String(hid.value || ''));
+      document.getElementById('repPosition').value = emp ? (emp.position || '') : '';
+      document.getElementById('repDepartment').value = emp ? (emp.department || '') : '';
+      if (emp && emp.color && document.getElementById('repColor') && resetSelection) {
+        document.getElementById('repColor').value = emp.color;
+      }
+      rebuildReplacementBasket(emp, resetSelection);
+      renderReplacementBasket();
+      updateReplacementPreview();
+    }
+
+    function rebuildReplacementBasket(emp, resetSelection) {
+      const prevCheckedMap = new Map();
+      if (!resetSelection) {
+        replacementBasket.forEach(item => prevCheckedMap.set(String(item.moveId), item.checked));
+      }
+
+      if (!emp) {
+        replacementBasket = [];
+        return;
+      }
+
+      const activeMovements = (APP_STATE.movements || []).filter(m => {
+        if (m.fullName !== emp.fullName) return false;
+        const issued = Number(m.qtyIssued || 0);
+        const returned = Number(m.qtyReturned || 0);
+        return (issued - returned) > 0;
+      });
+
+      replacementBasket = activeMovements.map(m => {
+        const wear = calcWearInfo(m);
+        const normMonths = Math.max(1, Number(m.wearMonths || 12));
+        const wearPercent = Math.round((wear.monthsFact / normMonths) * 100);
+        const isChecked = prevCheckedMap.has(String(m.moveId)) ? prevCheckedMap.get(String(m.moveId)) : true;
+        return {
+          moveId: m.moveId,
+          name: m.name || m.type,
+          type: m.type || '',
+          color: m.color || '',
+          season: m.season || '',
+          condition: m.condition === 'Б/В' ? 'Б/В' : 'Новий',
+          onHand: wear.onHand,
+          monthsFact: wear.monthsFact,
+          normMonths: normMonths,
+          wearPercent: wearPercent,
+          checked: isChecked
+        };
+      });
+    }
+
+    function getWearPercentColorClass(pct) {
+      if (pct <= 50) return 'text-red-600 font-bold';
+      if (pct <= 90) return 'text-orange-500 font-bold';
+      return 'text-emerald-600 font-bold';
+    }
+
+    function toggleReplacementItem(idx, checked) {
+      if (!replacementBasket[idx]) return;
+      replacementBasket[idx].checked = Boolean(checked);
+      renderReplacementBasket();
+      updateReplacementPreview();
+    }
+
+    function toggleAllReplacementItems(state) {
+      replacementBasket.forEach(it => { it.checked = Boolean(state); });
+      renderReplacementBasket();
+      updateReplacementPreview();
+    }
+
+    function renderReplacementBasket() {
+      const tbody = document.getElementById('repOnHandBody');
+      const sumEl = document.getElementById('repBasketSummary');
+      if (!tbody) return;
+
+      const empId = document.getElementById('repStaffSelect')?.value || '';
+      if (!empId) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-3 py-8 text-center text-slate-400">Оберіть працівника ліворуч, щоб побачити залишки на руках</td></tr>';
+        if (sumEl) sumEl.textContent = '';
+        return;
+      }
+
+      if (!replacementBasket.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-3 py-8 text-center text-slate-400">У цього працівника зараз немає спецодягу на руках</td></tr>';
+        if (sumEl) sumEl.textContent = 'На руках: 0 позицій.';
+        return;
+      }
+
+      tbody.innerHTML = replacementBasket.map((it, idx) => {
+        const colorCls = getWearPercentColorClass(it.wearPercent);
+        const condBadge = it.condition === 'Б/В'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">Б/В</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-100 text-sky-800">Новий</span>';
+        return `
+          <tr class="${it.checked ? 'bg-white' : 'bg-slate-50 opacity-70'}">
+            <td class="px-2.5 py-2 text-center">
+              <input type="checkbox" ${it.checked ? 'checked' : ''}
+                     onchange="toggleReplacementItem(${idx}, this.checked)"
+                     class="w-4 h-4 accent-[#1b365d] cursor-pointer" />
+            </td>
+            <td class="px-3 py-2">
+              <div class="${colorCls}">${esc(it.name)}</div>
+              <div class="text-[11px] text-slate-500">${esc(it.color)} / ${esc(it.season)}</div>
+            </td>
+            <td class="px-2.5 py-2 text-center">${condBadge}</td>
+            <td class="px-2.5 py-2 text-center font-semibold">${it.onHand} шт.</td>
+            <td class="px-2.5 py-2 text-center text-slate-600">${it.monthsFact} / ${it.normMonths} міс.</td>
+            <td class="px-3 py-2 text-right text-sm ${colorCls}">${it.wearPercent}%</td>
+          </tr>
+        `;
+      }).join('');
+
+      const checkedCnt = replacementBasket.filter(x => x.checked).length;
+      if (sumEl) {
+        sumEl.innerHTML = `Відмічено до заміни: <b>${checkedCnt}</b> із <b>${replacementBasket.length}</b> позицій на руках.`;
+      }
+    }
+
+    function getReplacementSelectionSummary() {
+      if (!replacementBasket.length) {
+        return { scope: 'ALL', selectedItems: [], textLine: '🔄 Обсяг заміни: весь спецодяг, що на руках.' };
+      }
+      const checkedItems = replacementBasket.filter(x => x.checked);
+      if (checkedItems.length === 0 || checkedItems.length === replacementBasket.length) {
+        return { scope: 'ALL', selectedItems: [], textLine: '🔄 Обсяг заміни: весь спецодяг, що на руках.' };
+      }
+      const names = checkedItems.map(it => `${it.name} (${it.wearPercent}%)`);
+      return {
+        scope: 'PARTIAL',
+        selectedItems: names,
+        textLine: '🔄 Обсяг заміни: окремі види одягу — ' + names.join(', ') + '.'
+      };
+    }
+
+    function updateReplacementPreview() {
+      const sel = document.getElementById('repStaffSelect');
+      const box = document.getElementById('repTgPreview');
+      if (!sel || !box) return;
+      const emp = (APP_STATE.staff || []).find(s => String(s.empId) === String(sel.value || ''));
+      const allowed = document.getElementById('repAllowed')?.value || 'ТАК';
+      if (!emp) {
+        box.textContent = 'Оберіть працівника зі списку';
+        return;
+      }
+      if (allowed !== 'ТАК') {
+        box.textContent = 'Дозвіл = НІ (повідомлення в Telegram не відправлятиметься)';
+        return;
+      }
+      const colorCap = capitalizeFirstClient(document.getElementById('repColor')?.value || emp.color || '');
+      const empType = formatEmploymentTypeClient(emp.outsourcing);
+      const reasonRaw = document.getElementById('repReason')?.value.trim() || 'Заміна спецодягу';
+      const reasonCap = capitalizeFirstClient(reasonRaw);
+      const selInfo = getReplacementSelectionSummary();
+
+      box.textContent = `Прошу замінити одяг:\n👨‍💼: ${emp.fullName}, ${emp.position}, ${empType}.\n🧥: ${colorCap}.\n${selInfo.textLine}\n📝: ${reasonCap}.`;
+    }
+
+    async function submitReplacement(e) {
+      e.preventDefault();
+      const empId = document.getElementById('repStaffSelect').value;
+      const emp = (APP_STATE.staff || []).find(s => String(s.empId) === String(empId));
+      if (!emp) {
+        showToast('Оберіть працівника з бази', 'warn');
+        return;
+      }
+      if (replacementBasket.length > 0 && !replacementBasket.some(x => x.checked)) {
+        showToast('Відмітьте у кошику хоча б один вид одягу для заміни', 'warn');
+        return;
+      }
+      const selInfo = getReplacementSelectionSummary();
+
+      return runWithButtonFeedback('btnSubmitRep', 'Збереження...', async () => {
+        try {
+          const res = await postAction('replaceClothing', {
+            empId: emp.empId,
+            fullName: emp.fullName,
+            color: document.getElementById('repColor').value,
+            allowed: document.getElementById('repAllowed').value,
+            reason: document.getElementById('repReason').value.trim(),
+            replaceScope: selInfo.scope,
+            selectedItems: selInfo.selectedItems,
+            actor: 'Адаптація / Керівник'
+          });
+          showToast(`Заміну зафіксовано (${res.fullName}). Telegram: ${res.tgStatus}`);
+          document.getElementById('repReason').value = '';
+          updateReplacementPreview();
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
+    }
+
+    async function submitAdaptation(e) {
+      e.preventDefault();
+      const fullNameVal = document.getElementById('adpFullName').value.trim();
+      const existing = findExistingStaffByName(fullNameVal);
+      if (existing) {
+        showToast(`Працівник "${fullNameVal}" уже існує в базі (ID: ${existing.empId}). Для заміни перейдіть на вкладку 2.`, 'warn');
+        return;
+      }
+      return runWithButtonFeedback('btnSubmitAdp', 'Збереження...', async () => {
+        try {
+          const res = await postAction('addStaff', {
+            fullName: document.getElementById('adpFullName').value.trim(),
+            position: document.getElementById('adpPosition').value,
+            department: document.getElementById('adpDepartment').value,
+            outsourcing: document.getElementById('adpOutsourcing').value,
+            color: document.getElementById('adpColor').value,
+            allowed: document.getElementById('adpAllowed').value,
+            actor: 'Фахівець з адаптації'
+          });
+          showToast(`Працівника додано (${res.empId}). Telegram: ${res.tgStatus}`);
+          resetAdaptationForm();
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
+    }
+
+    function resetAdaptationForm() {
+      document.getElementById('adpFullName').value = '';
+      document.getElementById('adpOutsourcing').value = '';
+      document.getElementById('adpAllowed').value = 'ТАК';
+      updateTgPreview();
+    }
+
+    function renderRecentStaff() {
+      const box = document.getElementById('recentStaffList');
+      const q = (document.getElementById('staffSearchInp').value || '').trim().toLowerCase();
+      const list = (APP_STATE.staff || [])
+        .filter(s => !q || s.fullName.toLowerCase().includes(q) || s.position.toLowerCase().includes(q))
+        .slice()
+        .reverse()
+        .slice(0, 40);
+
+      if (!list.length) {
+        box.innerHTML = '<p class="text-slate-400">Записів не знайдено</p>';
+        return;
+      }
+      box.innerHTML = list.map(s => `
+        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-semibold text-slate-900">${esc(s.fullName)} <span class="text-slate-400 font-normal">(${esc(s.empId)})</span></div>
+            <div class="text-slate-600">${esc(s.position)} • ${esc(s.department)} • Колір: <b>${esc(s.color)}</b></div>
+          </div>
+          <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${String(s.allowed || '').toUpperCase() === 'ТАК' ? 'badge-ok' : 'badge-warn'}">
+            ${esc(s.allowed)}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // TAB 3: WAREHOUSE (ISSUE & BATCH RETURN)
+    // =========================================================================
+    function filterIssueEmployees() {
+      const hid = document.getElementById('whEmpSelect');
+      if (hid && hid.value) {
+        const emp = (APP_STATE.staff || []).find(s => String(s.empId) === String(hid.value));
+        if (emp) document.getElementById('whEmpInput').value = emp.fullName;
+      }
+      onSelectEmployeeForIssue();
+    }
+
+    function filterCardEmployees() {
+      const hid = document.getElementById('cardEmpSelect');
+      if (hid && hid.value) {
+        const emp = (APP_STATE.staff || []).find(s => String(s.empId) === String(hid.value));
+        if (emp) document.getElementById('cardEmpInput').value = emp.fullName;
+      }
+    }
+
+    function onSelectEmployeeForIssue() {
+      const empId = document.getElementById('whEmpSelect').value;
+      const emp = (APP_STATE.staff || []).find(s => s.empId === empId);
+      const meta = document.getElementById('whEmpMeta');
+      if (!emp) {
+        meta.textContent = '';
+        return;
+      }
+      const isAllowed = String(emp.allowed || '').trim().toUpperCase() === 'ТАК';
+      const permHtml = `Дозвіл: <b class="${isAllowed ? 'text-emerald-600' : 'text-rose-600'}">${isAllowed ? 'Так' : 'Ні'}</b>`;
+      meta.innerHTML = `Підрозділ: <b>${esc(emp.department)}</b> | Колір одягу: <b>${esc(emp.color)}</b> ${emp.outsourcing ? '| Аутсорсинг: <b>' + esc(emp.outsourcing) + '</b> ' : ''}| ${permHtml}`;
+      if (emp.color) {
+        document.getElementById('itemColorSel').value = emp.color;
+      }
+    }
+
+    function onSelectEmployeeForCard() {
+      returnBasket = [];
+      renderReturnBasket();
+      renderEmployeeCard();
+    }
+
+    function onCatalogQuickSelect() {
+      const code = document.getElementById('catalogQuickSel').value;
+      const c = (APP_STATE.catalog || []).find(x => x.code === code);
+      if (!c) return;
+      document.getElementById('itemTypeSel').value = c.type;
+      document.getElementById('itemColorSel').value = c.color;
+      document.getElementById('itemSeasonSel').value = c.season;
+    }
+
+    function addIssueBasketItem() {
+      const selCode = document.getElementById('catalogQuickSel').value;
+      const type = document.getElementById('itemTypeSel').value;
+      const color = document.getElementById('itemColorSel').value;
+      const season = document.getElementById('itemSeasonSel').value;
+      const condition = document.getElementById('itemConditionSel').value || 'Новий';
+      const qty = Math.max(1, parseInt(document.getElementById('itemQtyInp').value, 10) || 1);
+
+      const catItem = (APP_STATE.catalog || []).find(x => x.code === selCode) ||
+        (APP_STATE.catalog || []).find(x => x.type === type && x.color === color && x.season === season);
+
+      issueBasket.push({
+        code: catItem ? catItem.code : '',
+        name: catItem ? catItem.name : `${type} ${color} ${season}`,
+        type,
+        color,
+        season,
+        condition,
+        wearMonths: catItem ? catItem.wearMonths : 12,
+        qty
+      });
+      renderIssueBasket();
+    }
+
+    function removeBasketItem(idx) {
+      issueBasket.splice(idx, 1);
+      renderIssueBasket();
+    }
+
+    function renderIssueBasket() {
+      const tbody = document.getElementById('issueBasketBody');
+      if (!issueBasket.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-3 py-4 text-center text-slate-400">Список видачі порожній</td></tr>';
+        return;
+      }
+      tbody.innerHTML = issueBasket.map((it, idx) => {
+        const condBadge = it.condition === 'Б/В'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">Б/В</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-100 text-sky-800">Новий</span>';
+        return `
+          <tr>
+            <td class="px-3 py-2 font-medium">${esc(it.name)}</td>
+            <td class="px-3 py-2">${esc(it.color)} / ${esc(it.season)}</td>
+            <td class="px-3 py-2 text-center">${condBadge}</td>
+            <td class="px-3 py-2 text-center">${it.wearMonths} міс.</td>
+            <td class="px-3 py-2 text-center font-semibold">${it.qty}</td>
+            <td class="px-3 py-2 text-right">
+              <button type="button" onclick="removeBasketItem(${idx})" class="text-red-600 hover:underline font-medium">Видалити</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function submitIssueClothing(btnEl) {
+      const empId = document.getElementById('whEmpSelect').value;
+      const emp = (APP_STATE.staff || []).find(s => s.empId === empId);
+      if (!emp) {
+        showToast('Оберіть працівника для видачі', 'warn');
+        return;
+      }
+      if (!issueBasket.length) {
+        showToast('Додайте хоча б одну позицію одягу до списку видачі', 'warn');
+        return;
+      }
+      const itemsSnapshot = issueBasket.map(x => ({ ...x }));
+      const storekeeper = document.getElementById('whStorekeeperSel').value;
+      updateAutoClocks();
+      const issueDate = getSystemDateTimeUaNow();
+      const notes = document.getElementById('whNotes').value.trim();
+
+      return runWithButtonFeedback(btnEl || 'btnSubmitIssue', 'Запис у таблицю...', async () => {
+        try {
+          const res = await postAction('issueClothing', {
+            empId: emp.empId,
+            fullName: emp.fullName,
+            position: emp.position,
+            storekeeper,
+            issueDate,
+            notes,
+            items: itemsSnapshot
+          });
+          issueBasket = [];
+          renderIssueBasket();
+          document.getElementById('whNotes').value = '';
+          document.getElementById('itemConditionSel').value = 'Новий';
+          onSelectEmployeeForIssue();
+          document.getElementById('cardEmpSelect').value = emp.empId;
+          document.getElementById('cardEmpInput').value = emp.fullName;
+          returnBasket = [];
+          renderReturnBasket();
+          renderEmployeeCard();
+
+          showToast(`Видачу зафіксовано (Дозвіл: Ні). Telegram: ${res.tgStatus || 'OK'}`);
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
+    }
+
+    // --- Employee Card & Return Basket (Список здачі) ---
+    function renderEmployeeCard() {
+      const empId = document.getElementById('cardEmpSelect').value;
+      const tbody = document.getElementById('employeeCardBody');
+      const sumBox = document.getElementById('employeeCardSummary');
+
+      if (!empId) {
+        sumBox.classList.add('hidden');
+        tbody.innerHTML = '<tr><td colspan="6" class="px-3 py-5 text-center text-slate-400">Оберіть працівника зі списку вище</td></tr>';
+        return;
+      }
+
+      const emp = (APP_STATE.staff || []).find(s => s.empId === empId);
+      const rows = (APP_STATE.movements || []).filter(m => emp && m.fullName === emp.fullName);
+
+      if (emp) {
+        sumBox.classList.remove('hidden');
+        sumBox.innerHTML = `<b>${esc(emp.fullName)}</b> • ${esc(emp.position)} • Підрозділ: <b>${esc(emp.department)}</b> • Колір: <b>${esc(emp.color)}</b>`;
+      }
+
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-3 py-5 text-center text-slate-400">Цьому працівнику ще не видавався одяг</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(m => {
+        const issued = Number(m.qtyIssued || 0);
+        const returned = Number(m.qtyReturned || 0);
+        const onHand = Math.max(0, issued - returned);
+        const wear = calcWearInfo(m);
+        const inReturnList = returnBasket.find(r => String(r.moveId) === String(m.moveId));
+        const condBadge = m.condition === 'Б/В'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">Б/В</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-100 text-sky-800">Новий</span>';
+
+        let actionCell = `<span class="text-[11px]">Здано ${esc(formatUaDateTimeDisplay(m.returnDate))}</span>`;
+        if (onHand > 0) {
+          if (inReturnList) {
+            actionCell = `<span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-[11px] font-semibold">У списку (${inReturnList.qtyReturned})</span>`;
+          } else {
+            actionCell = `<button type="button" onclick="addReturnBasketItem('${esc(m.moveId)}')" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">+ До здачі (${onHand})</button>`;
+          }
+        }
+
+        return `
+          <tr class="${onHand === 0 ? 'bg-slate-50 text-slate-400' : ''}">
+            <td class="px-3 py-2">
+              <div class="font-semibold">${esc(m.name || m.type)}</div>
+              <div class="text-[10px] text-slate-500">${esc(m.color)} / ${esc(m.season)}</div>
+            </td>
+            <td class="px-2.5 py-2">${condBadge}</td>
+            <td class="px-3 py-2">${esc(formatUaDateTimeDisplay(m.issueDate))} (${issued} шт.)</td>
+            <td class="px-2.5 py-2 text-center font-bold ${onHand > 0 ? 'text-blue-700' : ''}">${onHand}</td>
+            <td class="px-2.5 py-2 text-center">${wear.monthsFact} / ${wear.normMonths}</td>
+            <td class="px-3 py-2 text-right">${actionCell}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function addReturnBasketItem(moveId) {
+      const m = (APP_STATE.movements || []).find(x => String(x.moveId) === String(moveId));
+      if (!m) return;
+      const issued = Number(m.qtyIssued || 0);
+      const returned = Number(m.qtyReturned || 0);
+      const onHand = Math.max(0, issued - returned);
+      if (onHand <= 0) return;
+
+      if (returnBasket.some(r => String(r.moveId) === String(moveId))) {
+        showToast('Ця позиція вже додана до списку здачі', 'warn');
+        return;
+      }
+
+      returnBasket.push({
+        moveId: m.moveId,
+        code: m.code || '',
+        name: m.name || m.type,
+        color: m.color || '',
+        season: m.season || '',
+        condition: m.condition === 'Б/В' ? 'Б/В' : 'Новий',
+        wearMonths: m.wearMonths || 12,
+        maxQty: onHand,
+        qtyReturned: onHand
+      });
+      renderReturnBasket();
+      renderEmployeeCard();
+    }
+
+    function updateReturnBasketQty(idx, rawVal) {
+      const item = returnBasket[idx];
+      if (!item) return;
+      let val = parseInt(rawVal, 10) || 1;
+      val = Math.max(1, Math.min(item.maxQty, val));
+      item.qtyReturned = val;
+      renderReturnBasket();
+    }
+
+    function removeReturnBasketItem(idx) {
+      returnBasket.splice(idx, 1);
+      renderReturnBasket();
+      renderEmployeeCard();
+    }
+
+    function renderReturnBasket() {
+      const tbody = document.getElementById('returnBasketBody');
+      const cntEl = document.getElementById('returnBasketCount');
+      if (cntEl) cntEl.textContent = `${returnBasket.length} поз.`;
+      if (!tbody) return;
+
+      if (!returnBasket.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="px-3 py-3 text-center text-slate-400">Натисніть «+ До здачі» навпроти позицій вище</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = returnBasket.map((it, idx) => `
+        <tr>
+          <td class="px-2.5 py-1.5 font-medium">${esc(it.name)}</td>
+          <td class="px-2.5 py-1.5">${esc(it.condition)} • ${esc(it.color)}</td>
+          <td class="px-2.5 py-1.5 text-center">
+            <input type="number" min="1" max="${it.maxQty}" value="${it.qtyReturned}"
+                   onchange="updateReturnBasketQty(${idx}, this.value)"
+                   class="w-14 text-center rounded border border-slate-300 px-1 py-0.5 text-xs font-semibold" />
+            <span class="text-[10px] text-slate-400">/ ${it.maxQty}</span>
+          </td>
+          <td class="px-2.5 py-1.5 text-right">
+            <button type="button" onclick="removeReturnBasketItem(${idx})" class="text-red-600 hover:underline font-medium">Прибрати</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function submitReturnBatch(btnEl) {
+      const empId = document.getElementById('cardEmpSelect').value;
+      const emp = (APP_STATE.staff || []).find(s => s.empId === empId);
+      if (!emp) {
+        showToast('Оберіть працівника у картці праворуч', 'warn');
+        return;
+      }
+      if (!returnBasket.length) {
+        showToast('Список здачі порожній. Додайте позиції кнопкою «+ До здачі»', 'warn');
+        return;
+      }
+      updateAutoClocks();
+      const returnDate = getSystemDateTimeUaNow();
+      const acceptedBy = document.getElementById('whAcceptStorekeeperSel').value;
+      const notes = document.getElementById('whReturnNotes').value.trim();
+      const snapshot = returnBasket.map(x => ({ ...x }));
+
+      return runWithButtonFeedback(btnEl || 'btnSubmitReturn', 'Оформлення здачі...', async () => {
+        try {
+          await postAction('returnClothingBatch', {
+            empId: emp.empId,
+            fullName: emp.fullName,
+            position: emp.position,
+            returnDate,
+            acceptedBy,
+            notes,
+            items: snapshot.map(x => ({ moveId: x.moveId, qtyReturned: x.qtyReturned }))
+          });
+          returnBasket = [];
+          document.getElementById('whReturnNotes').value = '';
+          renderReturnBasket();
+          renderEmployeeCard();
+
+          showToast('Здачу спецодягу зафіксовано');
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
+    }
+
+    // =========================================================================
+    // TAB 4: REPORTS
+    // =========================================================================
+    function calcWearInfo(m) {
+      const issued = Number(m.qtyIssued || 0);
+      const returned = Number(m.qtyReturned || 0);
+      const onHand = Math.max(0, issued - returned);
+      const normMonths = Number(m.wearMonths || 12);
+
+      const start = parseUaDateTime(m.issueDate) || new Date();
+      const isReturned = onHand === 0 && Boolean(m.returnDate);
+      const end = isReturned ? (parseUaDateTime(m.returnDate) || new Date()) : new Date();
+      const diffDays = Math.max(0, (end - start) / (1000 * 60 * 60 * 24));
+      const monthsFact = Math.round((diffDays / 30.4375) * 10) / 10;
+
+      let status = 'На руках';
+      if (isReturned) {
+        status = monthsFact < normMonths ? 'Здано(раніше норми)' : 'Здано';
+      } else {
+        status = monthsFact > normMonths ? 'На руках(довше норми)' : 'На руках';
+      }
+      return { onHand, normMonths, monthsFact, status };
+    }
+
+    function renderReports() {
+      const nameQ = (document.getElementById('repFilterName').value || '').trim().toLowerCase();
+      const condQ = document.getElementById('repFilterCondition')?.value || 'ALL';
+      const statusQ = document.getElementById('repFilterStatus').value;
+
+      let activeItems = 0;
+      let soonWear = 0;
+      let overdue = 0;
+
+      const enriched = (APP_STATE.movements || []).map(m => {
+        const w = calcWearInfo(m);
+        if (w.onHand > 0) {
+          activeItems += w.onHand;
+          if (w.monthsFact > w.normMonths) overdue += w.onHand;
+          else if (w.monthsFact >= w.normMonths * 0.8) soonWear += w.onHand;
+        }
+        return { ...m, ...w };
+      });
+
+      document.getElementById('kpiStaff').textContent = (APP_STATE.staff || []).length;
+      document.getElementById('kpiActiveItems').textContent = activeItems;
+      document.getElementById('kpiSoonWear').textContent = soonWear;
+      document.getElementById('kpiOverdue').textContent = overdue;
+
+      const filtered = enriched.filter(r => {
+        if (nameQ && !r.fullName.toLowerCase().includes(nameQ)) return false;
+        if (condQ !== 'ALL' && (r.condition || 'Новий') !== condQ) return false;
+        if (statusQ !== 'ALL' && r.status !== statusQ) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('reportsTableBody');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="11" class="px-3 py-6 text-center text-slate-400">Записів за обраними фільтрами не знайдено</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const badgeCls =
+          r.status === 'На руках(довше норми)' ? 'badge-over' :
+          r.status === 'На руках' ? 'badge-ok' :
+          r.status === 'Здано(раніше норми)' ? 'badge-warn' : 'badge-ret';
+
+        const condBadge = r.condition === 'Б/В'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">Б/В</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-100 text-sky-800">Новий</span>';
+
+        return `
+          <tr>
+            <td class="px-3 py-2 font-semibold">${esc(r.fullName)}</td>
+            <td class="px-3 py-2 text-slate-600">${esc(r.position)}</td>
+            <td class="px-3 py-2 font-medium">${esc(r.name || r.type)}</td>
+            <td class="px-3 py-2">${esc(r.color)} / ${esc(r.season)}</td>
+            <td class="px-2.5 py-2 text-center">${condBadge}</td>
+            <td class="px-2.5 py-2 text-center">${r.qtyIssued}</td>
+            <td class="px-2.5 py-2 text-center font-bold">${r.onHand}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${esc(formatUaDateTimeDisplay(r.issueDate))}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${esc(formatUaDateTimeDisplay(r.returnDate))}</td>
+            <td class="px-2.5 py-2 text-center">${r.normMonths} / <b>${r.monthsFact}</b></td>
+            <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${badgeCls}">${esc(r.status)}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function exportReportsCsv() {
+      const headers = ['ІД Руху', 'ПІП', 'Посада', 'Назва одягу', 'Колір', 'Сезон', 'Стан', 'Видано', 'На руках', 'Дата та час видачі', 'Дата та час повернення', 'Норма, місяців', 'Факт, місяців', 'Статус'];
+      const rows = [headers];
+      (APP_STATE.movements || []).forEach(m => {
+        const w = calcWearInfo(m);
+        rows.push([
+          m.moveId,
+          m.fullName,
+          m.position,
+          m.name || m.type,
+          m.color,
+          m.season,
+          m.condition || 'Новий',
+          m.qtyIssued,
+          w.onHand,
+          formatUaDateTimeDisplay(m.issueDate),
+          formatUaDateTimeDisplay(m.returnDate),
+          w.normMonths,
+          String(w.monthsFact).replace('.', ','),
+          w.status
+        ]);
+      });
+      const csv = '\uFEFF' + rows.map((r, rIdx) => r.map((v, cIdx) => {
+        const s = String(v ?? '').replace(/"/g, '""');
+        if (rIdx > 0 && cIdx === 12 && s !== '') {
+          return `="${s}"`;
+        }
+        return `"${s}"`;
+      }).join(';')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      a.download = `Zvit_Specodyag_${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}.csv`;
+      a.click();
+    }
+
+    // =========================================================================
+    // TAB 5: SETTINGS & LISTS
+    // =========================================================================
+    function saveLocalConnection(btnEl) {
+      localStorage.setItem('ppe_script_url', document.getElementById('cfgScriptUrl').value.trim());
+      localStorage.setItem('ppe_api_secret', document.getElementById('cfgApiSecret').value.trim());
+      syncAll(btnEl);
+    }
+
+    function fillSettingsInputs() {
+      const s = APP_STATE.settings || {};
+      if (s.chatId) document.getElementById('cfgTgChatId').value = s.chatId;
+      if (s.enabled) document.getElementById('cfgTgEnabled').value = s.enabled;
+      if (s.template) document.getElementById('cfgMsgTemplate').value = s.template;
+      document.getElementById('tgTokenHint').textContent = s.hasToken ? `(збережено: ${s.tokenMasked})` : '(не задано)';
+    }
+
+    async function saveRemoteSettings(btnEl) {
+      return runWithButtonFeedback(btnEl || 'btnSaveRemoteSettings', 'Збереження...', async () => {
+        try {
+          await postAction('saveSettings', {
+            settings: {
+              token: document.getElementById('cfgTgToken').value.trim(),
+              chatId: document.getElementById('cfgTgChatId').value.trim(),
+              enabled: document.getElementById('cfgTgEnabled').value,
+              template: document.getElementById('cfgMsgTemplate').value.trim()
+            },
+            actor: 'Адмін'
+          });
+          document.getElementById('cfgTgToken').value = '';
+          showToast('Налаштування Telegram збережено у таблицю');
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
+    }
+
+    async function addListEntry(btnEl) {
+      const colHeader = document.getElementById('listTargetCol').value;
+      const value = document.getElementById('listNewVal').value.trim();
+      if (!value) return;
+      return runWithButtonFeedback(btnEl || 'btnAddListEntry', 'Додавання...', async () => {
+        try {
+          await postAction('addListItem', { colHeader, value, actor: 'Адмін' });
+          document.getElementById('listNewVal').value = '';
+          showToast(`Додано "${value}" у колонку "${colHeader}"`);
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
+    }
+
+    async function addCatalogEntry(btnEl) {
+      const name = document.getElementById('catName').value.trim();
+      const type = document.getElementById('catType').value;
+      const color = document.getElementById('catColor').value;
+      const season = document.getElementById('catSeason').value;
+      const wearMonths = parseInt(document.getElementById('catWearMonths').value, 10) || 12;
+      if (!name) {
+        showToast('Введіть назву одягу', 'warn');
+        return;
+      }
+      return runWithButtonFeedback(btnEl || 'btnAddCatalogEntry', 'Додавання...', async () => {
+        try {
+          await postAction('addCatalogItem', { name, type, color, season, wearMonths, actor: 'Адмін' });
+          document.getElementById('catName').value = '';
+          showToast('Позицію додано у Catalog');
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      });
+    }
+
+    function renderCatalogTable() {
+      const tbody = document.getElementById('catalogTableBody');
+      const cat = APP_STATE.catalog || [];
+      if (!cat.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="px-3 py-4 text-center text-slate-400">Каталог порожній</td></tr>';
+        return;
+      }
+      tbody.innerHTML = cat.map(c => `
+        <tr>
+          <td class="px-2.5 py-1.5 font-mono text-slate-500">${esc(c.code)}</td>
+          <td class="px-2.5 py-1.5 font-medium">${esc(c.name)}</td>
+          <td class="px-2.5 py-1.5">${esc(c.type)}</td>
+          <td class="px-2.5 py-1.5">${esc(c.color)} / ${esc(c.season)}</td>
+          <td class="px-2.5 py-1.5 text-center font-semibold">${esc(c.wearMonths)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
